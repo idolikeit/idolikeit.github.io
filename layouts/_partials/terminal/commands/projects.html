@@ -1,7 +1,0 @@
-<pre class="font-mono whitespace-pre-wrap leading-relaxed">{{ range $index, $project := .items }}{{ $projectType := $project.type | default ($project.label | default "") }}{{ $projectTypeLower := lower $projectType }}{{ $typeAccent := "purple" }}{{ if eq $projectTypeLower "personal" }}{{ $typeAccent = "cyan" }}{{ end }}{{ $typeClasses := partial "components/accent-classes.html" $typeAccent }}<span class="text-accent-purple">{{ add $index 1 }}.</span> <span class="font-bold text-accent-cyan">{{ $project.name }}</span>{{ with $projectType }} <span class="{{ $typeClasses.chip }} align-middle uppercase">{{ . }}</span>{{ end }}
-{{ with $project.role }}   <span class="text-accent-cyan">역할:</span> {{ . }}
-{{ end }}   <span class="text-accent-cyan">기술:</span> {{ delimit $project.tech ", " }}
-   <span class="text-accent-cyan">설명:</span> {{ $project.description }}
-   <span class="text-accent-cyan">링크:</span> <a class="pointer-events-auto relative z-50 nerdy-link underline" href="{{ $project.url }}" target="_blank" rel="noopener noreferrer">{{ $project.url }}</a>
-
-{{ end }}</pre>

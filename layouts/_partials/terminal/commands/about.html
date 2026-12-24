@@ -1,8 +1,0 @@
-<pre class="font-mono whitespace-pre-wrap leading-relaxed"><span class="text-accent-purple">{{ .greeting }}</span> 저는 <span class="font-bold text-accent-emerald">{{ .person_name }}</span>입니다. {{ .summary }}
-
-{{ range .details -}}
-{{ . }}
-{{ end }}
-{{ with .quote }}
-&gt; <span class="italic nerdy-muted-soft">"{{ .text }}"{{ with .author }} - {{ . }}{{ end }}</span>
-{{ end }}</pre>
