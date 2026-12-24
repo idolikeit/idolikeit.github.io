@@ -4,6 +4,7 @@ window.Alpine = Alpine;
 
 const THEME_STORAGE_KEY = 'theme';
 const CHAT_NICKNAME_STORAGE_KEY = 'nerdy-chat:nickname';
+const CHAT_CLIENT_ID_STORAGE_KEY = 'nerdy-chat:client-id';
 
 function readStoredTheme() {
   try {
@@ -56,6 +57,7 @@ Alpine.data('themeToggle', () => ({
 
 Alpine.data('liveChat', (config = {}) => ({
   endpoint: '',
+  clientId: '',
   nicknameInput: '',
   nickname: '',
   nicknameStorageError: '',
@@ -84,6 +86,7 @@ Alpine.data('liveChat', (config = {}) => ({
     this.nickname = savedNickname || this.makeGuestName();
     this.nicknameInput = this.nickname;
     if (!savedNickname) this.saveNickname(this.nickname);
+    this.clientId = this.readClientId();
     this.connectionStatus = this.endpoint ? 'disconnected' : 'unconfigured';
     this.statusMessage = this.endpoint
       ? '채팅 서버에 자동으로 연결하고 있습니다...'
@@ -102,6 +105,7 @@ Alpine.data('liveChat', (config = {}) => ({
     try {
       const url = new URL(this.endpoint);
       url.searchParams.set('name', this.nickname);
+      url.searchParams.set('clientId', this.clientId);
       socket = new WebSocket(url);
     } catch {
       this.connectionStatus = 'error';
@@ -120,9 +124,14 @@ Alpine.data('liveChat', (config = {}) => ({
       this.connectionStatus = 'error';
       this.statusMessage = '채팅 서버에 연결할 수 없습니다.';
     });
-    socket.addEventListener('close', () => {
+    socket.addEventListener('close', (event) => {
       this.socket = null;
       this.pendingNickname = '';
+      if (event.code === 4001) {
+        this.connectionStatus = 'disconnected';
+        this.statusMessage = '다른 탭에서 채팅에 연결되어 현재 탭의 연결이 종료되었습니다.';
+        return;
+      }
       this.connectionStatus = 'disconnected';
       this.statusMessage = '연결이 끊겼습니다. 다시 연결하고 있습니다...';
       if (!this.isDestroyed) {
@@ -137,14 +146,32 @@ Alpine.data('liveChat', (config = {}) => ({
     return `guest-${(value[0] % 900000) + 100000}`;
   },
 
+  readClientId() {
+    try {
+      const savedClientId = window.localStorage.getItem(CHAT_CLIENT_ID_STORAGE_KEY);
+      if (/^[a-f\d]{32}$/iu.test(savedClientId || '')) return savedClientId.toLowerCase();
+
+      const value = new Uint8Array(16);
+      window.crypto.getRandomValues(value);
+      const clientId = Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('');
+      window.localStorage.setItem(CHAT_CLIENT_ID_STORAGE_KEY, clientId);
+      return clientId;
+    } catch {
+      const value = new Uint8Array(16);
+      window.crypto.getRandomValues(value);
+      return Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+  },
+
   sanitizeNickname(value) {
-    return Array.from(
+    const nickname = Array.from(
       String(value || '')
         .replace(/[\u0000-\u001f\u007f]/gu, '')
         .trim(),
     )
       .slice(0, 24)
       .join('');
+    return nickname.replace(/^(guest-\d+)(?:-2){2,}$/u, '$1-2');
   },
 
   readSavedNickname() {

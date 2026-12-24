@@ -32,13 +32,19 @@ function jsonResponse(body, status) {
 }
 
 function sanitizeNickname(value) {
-  return Array.from(
+  const nickname = Array.from(
     String(value || "")
       .replace(/[\u0000-\u001f\u007f]/gu, "")
       .trim(),
   )
     .slice(0, MAX_NICKNAME_LENGTH)
     .join("");
+  return nickname.replace(/^(guest-\d+)(?:-2){2,}$/u, "$1-2");
+}
+
+function sanitizeClientId(value) {
+  const clientId = String(value || "").trim().toLowerCase();
+  return /^[a-f\d]{32}$/u.test(clientId) ? clientId : "";
 }
 
 function makeGuestName() {
@@ -84,7 +90,13 @@ export class ChatRoom {
 
   async fetch(request) {
     const sockets = this.ctx.getWebSockets();
-    if (sockets.length >= MAX_CONNECTIONS) {
+    const url = new URL(request.url);
+    const clientId = sanitizeClientId(url.searchParams.get("clientId"));
+    const sameClientSockets = clientId
+      ? sockets.filter((socket) => socket.readyState === WebSocket.OPEN
+        && socket.deserializeAttachment()?.clientId === clientId)
+      : [];
+    if (sockets.length - sameClientSockets.length >= MAX_CONNECTIONS) {
       return jsonResponse({ error: "The chat is full. Try again later." }, 503);
     }
 
@@ -101,22 +113,37 @@ export class ChatRoom {
       return jsonResponse({ error: "Recent chat messages are unavailable." }, 503);
     }
 
-    const requestedName = sanitizeNickname(new URL(request.url).searchParams.get("name")) || makeGuestName();
-    const nickname = this.getUniqueNickname(requestedName);
+    const requestedName = sanitizeNickname(url.searchParams.get("name")) || makeGuestName();
+    const matchingClientSocket = sameClientSockets.find(
+      (socket) => socket.deserializeAttachment()?.nickname?.toLowerCase() === requestedName.toLowerCase(),
+    );
+    const uniqueNickname = this.getUniqueNickname(requestedName, sameClientSockets);
+    const nickname = matchingClientSocket && uniqueNickname.toLowerCase() === requestedName.toLowerCase()
+      ? requestedName
+      : uniqueNickname;
+
+    for (const socket of sameClientSockets) {
+      const attachment = socket.deserializeAttachment();
+      socket.serializeAttachment({ ...attachment, suppressPresenceLeave: true });
+      socket.close(4001, "Replaced by a newer connection.");
+    }
+
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
 
-    server.serializeAttachment({ nickname, lastMessageAt: 0 });
+    server.serializeAttachment({ nickname, clientId, lastMessageAt: 0 });
     this.ctx.acceptWebSocket(server);
     server.send(JSON.stringify({ type: "welcome", nickname }));
-    this.broadcast({
-      type: "system",
-      event: "presence",
-      nickname,
-      text: "채팅에 참여했습니다.",
-      time: new Date().toISOString(),
-    }, server);
+    if (!sameClientSockets.length) {
+      this.broadcast({
+        type: "system",
+        event: "presence",
+        nickname,
+        text: "채팅에 참여했습니다.",
+        time: new Date().toISOString(),
+      }, server);
+    }
     server.send(JSON.stringify({ type: "history", messages: recentMessages }));
 
     return new Response(null, { status: 101, webSocket: client });
@@ -225,20 +252,26 @@ export class ChatRoom {
     }, socket);
   }
 
-  getUniqueNickname(baseName, excludedSocket = null) {
+  getUniqueNickname(baseName, excludedSockets = []) {
+    const excluded = new Set(Array.isArray(excludedSockets) ? excludedSockets : [excludedSockets]);
     const activeNames = new Set();
     for (const socket of this.ctx.getWebSockets()) {
-      if (socket === excludedSocket || socket.readyState !== WebSocket.OPEN) continue;
+      if (excluded.has(socket) || socket.readyState !== WebSocket.OPEN) continue;
       const nickname = socket.deserializeAttachment()?.nickname;
       if (nickname) activeNames.add(nickname.toLowerCase());
     }
 
+    const suffixMatch = baseName.match(/^(.*)-(\d+)$/u);
+    const rootName = suffixMatch ? suffixMatch[1] : baseName;
+    const previousSuffix = suffixMatch ? Number(suffixMatch[2]) : 0;
+    let suffix = Number.isSafeInteger(previousSuffix) && previousSuffix < Number.MAX_SAFE_INTEGER
+      ? Math.max(2, previousSuffix + 1)
+      : 2;
     let nickname = baseName;
-    let suffix = 2;
     while (activeNames.has(nickname.toLowerCase())) {
       const suffixText = `-${suffix}`;
-      const prefix = Array.from(baseName)
-        .slice(0, MAX_NICKNAME_LENGTH - suffixText.length)
+      const prefix = Array.from(rootName)
+        .slice(0, Math.max(0, MAX_NICKNAME_LENGTH - suffixText.length))
         .join("");
       nickname = `${prefix}${suffixText}`;
       suffix += 1;
@@ -249,7 +282,7 @@ export class ChatRoom {
 
   webSocketClose(socket) {
     const attachment = socket.deserializeAttachment();
-    if (!attachment?.nickname) return;
+    if (!attachment?.nickname || attachment.suppressPresenceLeave) return;
 
     this.broadcast({
       type: "system",
