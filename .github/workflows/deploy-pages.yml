@@ -56,7 +56,9 @@ jobs:
           HUGO_CACHEDIR: ${{ runner.temp }}/hugo_cache
           HUGO_ENVIRONMENT: production
           TZ: Asia/Seoul
-        run: hugo --source exampleSite --gc --minify --baseURL "${{ steps.pages.outputs.base_url }}/"
+        run: |
+          hugo --source exampleSite --renderToMemory --baseURL "${{ steps.pages.outputs.base_url }}/"
+          hugo --source exampleSite --gc --minify --baseURL "${{ steps.pages.outputs.base_url }}/"
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
