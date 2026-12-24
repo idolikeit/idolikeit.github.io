@@ -143,14 +143,8 @@ Alpine.data('liveChat', (config = {}) => ({
     });
   },
 
-  makeGuestName(excludedName = '') {
-    let nickname;
-    do {
-      const value = new Uint32Array(1);
-      window.crypto.getRandomValues(value);
-      nickname = `guest-${(value[0] % 900000) + 100000}`;
-    } while (nickname === excludedName);
-    return nickname;
+  makeGuestName() {
+    return `guest-${Math.floor(Math.random() * 1000000).toString().padStart(6, '0')}`;
   },
 
   readClientId() {
@@ -183,8 +177,10 @@ Alpine.data('liveChat', (config = {}) => ({
 
   normalizePreferredNickname(value) {
     const nickname = this.sanitizeNickname(value);
+    if (/^guest-\d{6}$/u.test(nickname)) return nickname;
     const legacyGuestNickname = nickname.match(/^(guest-\d{6})(?:-\d+)+$/u);
-    return legacyGuestNickname ? this.makeGuestName(legacyGuestNickname[1]) : nickname;
+    if (legacyGuestNickname) return legacyGuestNickname[1];
+    return nickname.replace(/(?:-\d+)+$/u, '') || nickname;
   },
 
   readSavedNickname() {
@@ -201,10 +197,7 @@ Alpine.data('liveChat', (config = {}) => ({
       const legacyNickname = this.sanitizeNickname(
         window.localStorage.getItem(CHAT_LEGACY_NICKNAME_STORAGE_KEY),
       );
-      const legacyGuestNickname = legacyNickname.match(/^(guest-\d{6})(?:-\d+)+$/u);
-      const preferredNickname = legacyGuestNickname
-        ? this.makeGuestName(legacyGuestNickname[1])
-        : legacyNickname.replace(/(?:-\d+)+$/u, '');
+      const preferredNickname = this.normalizePreferredNickname(legacyNickname);
       if (preferredNickname) {
         window.localStorage.setItem(CHAT_PREFERRED_NICKNAME_STORAGE_KEY, preferredNickname);
         window.localStorage.removeItem(CHAT_LEGACY_NICKNAME_STORAGE_KEY);
@@ -218,7 +211,10 @@ Alpine.data('liveChat', (config = {}) => ({
 
   saveNickname(nickname) {
     try {
-      window.localStorage.setItem(CHAT_PREFERRED_NICKNAME_STORAGE_KEY, nickname);
+      window.localStorage.setItem(
+        CHAT_PREFERRED_NICKNAME_STORAGE_KEY,
+        this.normalizePreferredNickname(nickname),
+      );
       this.nicknameStorageError = '';
     } catch {
       this.nicknameStorageError = '닉네임을 브라우저에 저장하지 못했습니다. 새로고침하면 이름이 바뀔 수 있습니다.';
@@ -245,7 +241,7 @@ Alpine.data('liveChat', (config = {}) => ({
       const pendingNickname = this.pendingNickname;
       const preferredNickname = this.normalizePreferredNickname(payload.preferredNickname)
         || this.preferredNickname
-        || nickname;
+        || this.normalizePreferredNickname(nickname);
       this.nickname = nickname;
       this.preferredNickname = preferredNickname;
       this.nicknameInput = pendingNickname || preferredNickname;
@@ -272,7 +268,7 @@ Alpine.data('liveChat', (config = {}) => ({
       const preferredNickname = this.normalizePreferredNickname(payload.preferredNickname)
         || this.pendingNickname
         || this.preferredNickname
-        || nickname;
+        || this.normalizePreferredNickname(nickname);
       this.pendingNickname = '';
       this.nickname = nickname;
       this.preferredNickname = preferredNickname;

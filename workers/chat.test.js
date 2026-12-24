@@ -58,28 +58,34 @@ afterEach(() => {
   globalThis.WebSocketPair = originalGlobals.WebSocketPair;
 });
 
-test("uses a six-digit suffix for duplicate non-guest nicknames", () => {
+test("pads duplicate nickname suffixes to six digits", () => {
   installWorkerGlobals();
   const activeSocket = new MockSocket({ nickname: "Alice" });
   const room = new ChatRoom({ getWebSockets: () => [activeSocket] });
-  const nickname = room.getUniqueNickname("Alice");
+  const originalRandom = Math.random;
+  let nickname;
+  try {
+    Math.random = () => 0.048291;
+    nickname = room.getUniqueNickname("Alice");
+  } finally {
+    Math.random = originalRandom;
+  }
 
-  assert.match(nickname, /^Alice-\d{6}$/u);
+  assert.equal(nickname, "Alice-048291");
 });
 
-test("rerolls a duplicate guest ID instead of appending a suffix", () => {
+test("uses a six-digit suffix when a guest nickname is duplicated", () => {
   installWorkerGlobals();
   const activeSocket = new MockSocket({ nickname: "guest-157474" });
   const room = new ChatRoom({ getWebSockets: () => [activeSocket] });
   const nickname = room.getUniqueNickname("guest-157474");
 
-  assert.match(nickname, /^guest-\d{6}$/u);
-  assert.notEqual(nickname, "guest-157474");
+  assert.match(nickname, /^guest-157474-\d{6}$/u);
 });
 
-test("replaces every legacy numeric suffix on a guest ID with a new six-digit ID", async () => {
+test("replaces legacy sequential guest suffixes with a random six-digit suffix", async () => {
   installWorkerGlobals();
-  const sockets = [];
+  const sockets = [new MockSocket({ clientId: "d".repeat(32), nickname: "guest-223284" })];
   const room = new ChatRoom({
     getWebSockets: () => sockets,
     acceptWebSocket: (socket) => sockets.push(socket),
@@ -93,13 +99,12 @@ test("replaces every legacy numeric suffix on a guest ID with a new six-digit ID
     ));
     const newSocket = sockets.at(-1);
 
-    assert.match(newSocket.attachment.nickname, /^guest-\d{6}$/u);
-    assert.notEqual(newSocket.attachment.nickname, "guest-223284");
-    assert.equal(newSocket.attachment.preferredNickname, newSocket.attachment.nickname);
+    assert.match(newSocket.attachment.nickname, /^guest-223284-\d{6}$/u);
+    assert.equal(newSocket.attachment.preferredNickname, "guest-223284");
   }
 });
 
-test("rerolls a legacy guest ID when its unsuffixed ID is occupied", async () => {
+test("adds a six-digit suffix to a legacy guest ID when its base is occupied", async () => {
   installWorkerGlobals();
   const activeSocket = new MockSocket({ clientId: "b".repeat(32), nickname: "guest-223284" });
   const sockets = [activeSocket];
@@ -114,24 +119,70 @@ test("rerolls a legacy guest ID when its unsuffixed ID is occupied", async () =>
   ));
   const newSocket = sockets.at(-1);
 
-  assert.match(newSocket.attachment.nickname, /^guest-\d{6}$/u);
-  assert.notEqual(newSocket.attachment.nickname, "guest-223284");
-  assert.equal(newSocket.attachment.preferredNickname, newSocket.attachment.nickname);
+  assert.match(newSocket.attachment.nickname, /^guest-223284-\d{6}$/u);
+  assert.equal(newSocket.attachment.preferredNickname, "guest-223284");
 });
 
-test("removes a temporary suffix when the preferred nickname becomes available", () => {
+test("uses the original nickname when it is available", () => {
   installWorkerGlobals();
   const room = new ChatRoom({ getWebSockets: () => [] });
 
-  assert.equal(room.getUniqueNickname("Alice", [], "Alice-123456"), "Alice");
+  assert.equal(room.getUniqueNickname("Alice"), "Alice");
 });
 
-test("reuses a temporary suffix while the preferred nickname remains occupied", () => {
+test("generates a new suffix rather than reusing a previous suffix", () => {
   installWorkerGlobals();
   const activeSocket = new MockSocket({ nickname: "Alice" });
   const room = new ChatRoom({ getWebSockets: () => [activeSocket] });
+  const originalRandom = Math.random;
+  let nickname;
+  try {
+    Math.random = () => 0.654321;
+    nickname = room.getUniqueNickname("Alice");
+  } finally {
+    Math.random = originalRandom;
+  }
 
-  assert.equal(room.getUniqueNickname("Alice", [], "Alice-123456"), "Alice-123456");
+  assert.equal(nickname, "Alice-654321");
+});
+
+test("regenerates the suffix if that suffixed nickname is already active", () => {
+  installWorkerGlobals();
+  const activeSockets = [
+    new MockSocket({ nickname: "Alice" }),
+    new MockSocket({ nickname: "Alice-000001" }),
+  ];
+  const room = new ChatRoom({ getWebSockets: () => activeSockets });
+  const originalRandom = Math.random;
+  const values = [0.000001, 0.048291];
+  let nickname;
+  try {
+    Math.random = () => values.shift();
+    nickname = room.getUniqueNickname("Alice");
+  } finally {
+    Math.random = originalRandom;
+  }
+
+  assert.equal(nickname, "Alice-048291");
+});
+
+test("removes an old sequential suffix before assigning a random suffix", async () => {
+  installWorkerGlobals();
+  const activeSocket = new MockSocket({ clientId: "b".repeat(32), nickname: "천재임" });
+  const sockets = [activeSocket];
+  const room = new ChatRoom({
+    getWebSockets: () => sockets,
+    acceptWebSocket: (socket) => sockets.push(socket),
+    storage: { get: async () => [] },
+  });
+
+  await room.fetch(new Request(
+    `https://chat.example/api/chat?name=${encodeURIComponent("천재임-2")}&clientId=${"a".repeat(32)}`,
+  ));
+  const newSocket = sockets.at(-1);
+
+  assert.match(newSocket.attachment.nickname, /^천재임-\d{6}$/u);
+  assert.equal(newSocket.attachment.preferredNickname, "천재임");
 });
 
 test("keeps a normal nickname's collision suffix temporary", async () => {
@@ -155,7 +206,7 @@ test("keeps a normal nickname's collision suffix temporary", async () => {
   assert.equal(welcome.preferredNickname, "Alice");
 });
 
-test("persists a new random ID when a guest ID is already in use", async () => {
+test("keeps the original guest nickname in preference while assigning a temporary suffix", async () => {
   installWorkerGlobals();
   const activeSocket = new MockSocket({ clientId: "b".repeat(32), nickname: "guest-157474" });
   const sockets = [activeSocket];
@@ -170,9 +221,8 @@ test("persists a new random ID when a guest ID is already in use", async () => {
   ));
   const newSocket = sockets.at(-1);
 
-  assert.match(newSocket.attachment.nickname, /^guest-\d{6}$/u);
-  assert.notEqual(newSocket.attachment.nickname, "guest-157474");
-  assert.equal(newSocket.attachment.preferredNickname, newSocket.attachment.nickname);
+  assert.match(newSocket.attachment.nickname, /^guest-157474-\d{6}$/u);
+  assert.equal(newSocket.attachment.preferredNickname, "guest-157474");
 });
 
 test("does not broadcast a join notice to existing clients", async () => {
@@ -193,7 +243,7 @@ test("does not broadcast a join notice to existing clients", async () => {
   assert.equal(observerSocket.sent.length, 0);
 });
 
-test("reconnects the same client with a fresh ID for a legacy suffixed guest nickname", async () => {
+test("restores the original guest nickname after removing legacy suffixes", async () => {
   installWorkerGlobals();
   const clientId = "a".repeat(32);
   const previousNickname = "guest-157474";
@@ -212,18 +262,15 @@ test("reconnects the same client with a fresh ID for a legacy suffixed guest nic
     `https://chat.example/api/chat?name=${legacyNickname}&clientId=${clientId}`,
   ));
   const newSocket = sockets.at(-1);
-  const nickname = newSocket.attachment.nickname;
-
   assert.equal(response.status, 101);
   assert.equal(oldSocket.closeCode, 4001);
-  assert.match(nickname, /^guest-\d{6}$/u);
-  assert.notEqual(nickname, previousNickname);
-  assert.equal(newSocket.attachment.preferredNickname, nickname);
+  assert.equal(newSocket.attachment.nickname, previousNickname);
+  assert.equal(newSocket.attachment.preferredNickname, previousNickname);
   assert.equal(newSocket.attachment.clientId, clientId);
   assert.deepEqual(JSON.parse(newSocket.sent[0]), {
     type: "welcome",
-    nickname,
-    preferredNickname: nickname,
+    nickname: previousNickname,
+    preferredNickname: previousNickname,
   });
   assert.equal(otherSocket.sent.length, 0);
 });
