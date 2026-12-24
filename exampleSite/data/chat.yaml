@@ -1,1 +1,1 @@
-endpoint: ""
+endpoint: "wss://nerdy-chat.bmin-jeon.workers.dev/api/chat"
