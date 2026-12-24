@@ -39,7 +39,8 @@ function sanitizeNickname(value) {
   )
     .slice(0, MAX_NICKNAME_LENGTH)
     .join("");
-  return nickname.replace(/^(guest-\d+)(?:-2){2,}$/u, "$1-2");
+  const legacyGuestNickname = nickname.match(/^(guest-\d{6})(?:-2)+$/u);
+  return legacyGuestNickname ? legacyGuestNickname[1] : nickname;
 }
 
 function sanitizeClientId(value) {
@@ -47,10 +48,18 @@ function sanitizeClientId(value) {
   return /^[a-f\d]{32}$/u.test(clientId) ? clientId : "";
 }
 
-function makeGuestName() {
+function makeSixDigitId() {
   const value = new Uint32Array(1);
   crypto.getRandomValues(value);
-  return `guest-${(value[0] % 900000) + 100000}`;
+  return String((value[0] % 900000) + 100000);
+}
+
+function makeGuestName() {
+  return `guest-${makeSixDigitId()}`;
+}
+
+function isGuestNickname(nickname) {
+  return /^guest-\d{6}$/u.test(nickname);
 }
 
 function containsProfanity(value) {
@@ -115,12 +124,13 @@ export class ChatRoom {
 
     const requestedName = sanitizeNickname(url.searchParams.get("name")) || makeGuestName();
     const matchingClientSocket = sameClientSockets.find(
-      (socket) => socket.deserializeAttachment()?.nickname?.toLowerCase() === requestedName.toLowerCase(),
+      (socket) => socket.deserializeAttachment()?.preferredNickname?.toLowerCase() === requestedName.toLowerCase(),
     );
-    const uniqueNickname = this.getUniqueNickname(requestedName, sameClientSockets);
-    const nickname = matchingClientSocket && uniqueNickname.toLowerCase() === requestedName.toLowerCase()
-      ? requestedName
-      : uniqueNickname;
+    const previousAssignedName = matchingClientSocket?.deserializeAttachment()?.nickname || "";
+    const nickname = this.getUniqueNickname(requestedName, sameClientSockets, previousAssignedName);
+    const preferredNickname = isGuestNickname(requestedName) && nickname !== requestedName
+      ? nickname
+      : requestedName;
 
     for (const socket of sameClientSockets) {
       socket.close(4001, "Replaced by a newer connection.");
@@ -130,9 +140,9 @@ export class ChatRoom {
     const client = pair[0];
     const server = pair[1];
 
-    server.serializeAttachment({ nickname, clientId, lastMessageAt: 0 });
+    server.serializeAttachment({ nickname, preferredNickname, clientId, lastMessageAt: 0 });
     this.ctx.acceptWebSocket(server);
-    server.send(JSON.stringify({ type: "welcome", nickname }));
+    server.send(JSON.stringify({ type: "welcome", nickname, preferredNickname }));
     server.send(JSON.stringify({ type: "history", messages: recentMessages }));
 
     return new Response(null, { status: 101, webSocket: client });
@@ -220,7 +230,6 @@ export class ChatRoom {
 
   renameSocket(socket, requestedName) {
     const baseName = sanitizeNickname(requestedName) || makeGuestName();
-    const nickname = this.getUniqueNickname(baseName, socket);
     const attachment = socket.deserializeAttachment();
     const now = Date.now();
     if (now - (attachment.lastNicknameChangeAt || 0) < 1000) {
@@ -228,11 +237,19 @@ export class ChatRoom {
       return;
     }
 
+    const previousAssignedName = attachment.preferredNickname?.toLowerCase() === baseName.toLowerCase()
+      ? attachment.nickname
+      : "";
+    const nickname = this.getUniqueNickname(baseName, socket, previousAssignedName);
+    const preferredNickname = isGuestNickname(baseName) && nickname !== baseName
+      ? nickname
+      : baseName;
     const previousNickname = attachment.nickname;
     attachment.nickname = nickname;
+    attachment.preferredNickname = preferredNickname;
     attachment.lastNicknameChangeAt = now;
     socket.serializeAttachment(attachment);
-    socket.send(JSON.stringify({ type: "renamed", nickname }));
+    socket.send(JSON.stringify({ type: "renamed", nickname, preferredNickname }));
     this.broadcast({
       type: "system",
       nickname,
@@ -241,7 +258,7 @@ export class ChatRoom {
     }, socket);
   }
 
-  getUniqueNickname(baseName, excludedSockets = []) {
+  getUniqueNickname(baseName, excludedSockets = [], previousAssignedName = "") {
     const excluded = new Set(Array.isArray(excludedSockets) ? excludedSockets : [excludedSockets]);
     const activeNames = new Set();
     for (const socket of this.ctx.getWebSockets()) {
@@ -250,22 +267,29 @@ export class ChatRoom {
       if (nickname) activeNames.add(nickname.toLowerCase());
     }
 
-    const suffixMatch = baseName.match(/^(.*)-(\d+)$/u);
-    const rootName = suffixMatch ? suffixMatch[1] : baseName;
-    const previousSuffix = suffixMatch ? Number(suffixMatch[2]) : 0;
-    let suffix = Number.isSafeInteger(previousSuffix) && previousSuffix < Number.MAX_SAFE_INTEGER
-      ? Math.max(2, previousSuffix + 1)
-      : 2;
-    let nickname = baseName;
-    while (activeNames.has(nickname.toLowerCase())) {
-      const suffixText = `-${suffix}`;
-      const prefix = Array.from(rootName)
-        .slice(0, Math.max(0, MAX_NICKNAME_LENGTH - suffixText.length))
-        .join("");
-      nickname = `${prefix}${suffixText}`;
-      suffix += 1;
+    if (!activeNames.has(baseName.toLowerCase())) return baseName;
+
+    if (!isGuestNickname(baseName)
+      && previousAssignedName
+      && !activeNames.has(previousAssignedName.toLowerCase())) {
+      return previousAssignedName;
     }
 
+    if (isGuestNickname(baseName)) {
+      let nickname;
+      do {
+        nickname = makeGuestName();
+      } while (activeNames.has(nickname.toLowerCase()));
+      return nickname;
+    }
+
+    const prefix = Array.from(baseName)
+      .slice(0, MAX_NICKNAME_LENGTH - 7)
+      .join("");
+    let nickname;
+    do {
+      nickname = `${prefix}-${makeSixDigitId()}`;
+    } while (activeNames.has(nickname.toLowerCase()));
     return nickname;
   }
 

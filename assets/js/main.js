@@ -3,7 +3,8 @@ import Alpine from 'alpinejs';
 window.Alpine = Alpine;
 
 const THEME_STORAGE_KEY = 'theme';
-const CHAT_NICKNAME_STORAGE_KEY = 'nerdy-chat:nickname';
+const CHAT_LEGACY_NICKNAME_STORAGE_KEY = 'nerdy-chat:nickname';
+const CHAT_PREFERRED_NICKNAME_STORAGE_KEY = 'nerdy-chat:preferred-nickname';
 const CHAT_CLIENT_ID_STORAGE_KEY = 'nerdy-chat:client-id';
 
 function readStoredTheme() {
@@ -58,6 +59,7 @@ Alpine.data('themeToggle', () => ({
 Alpine.data('liveChat', (config = {}) => ({
   endpoint: '',
   clientId: '',
+  preferredNickname: '',
   nicknameInput: '',
   nickname: '',
   nicknameStorageError: '',
@@ -82,9 +84,10 @@ Alpine.data('liveChat', (config = {}) => ({
       || hostname.endsWith('.localhost');
     this.endpoint = config.endpoint || (isLocal ? 'ws://127.0.0.1:8787/api/chat' : '');
     const savedNickname = this.readSavedNickname();
-    this.nickname = savedNickname || this.makeGuestName();
-    this.nicknameInput = this.nickname;
-    if (!savedNickname) this.saveNickname(this.nickname);
+    this.preferredNickname = savedNickname || this.makeGuestName();
+    this.nickname = this.preferredNickname;
+    this.nicknameInput = this.preferredNickname;
+    if (!savedNickname) this.saveNickname(this.preferredNickname);
     this.clientId = this.readClientId();
     this.connectionStatus = this.endpoint ? 'disconnected' : 'unconfigured';
     this.statusMessage = this.endpoint
@@ -103,7 +106,7 @@ Alpine.data('liveChat', (config = {}) => ({
     let socket;
     try {
       const url = new URL(this.endpoint);
-      url.searchParams.set('name', this.nickname);
+      url.searchParams.set('name', this.preferredNickname);
       url.searchParams.set('clientId', this.clientId);
       socket = new WebSocket(url);
     } catch {
@@ -125,6 +128,7 @@ Alpine.data('liveChat', (config = {}) => ({
     });
     socket.addEventListener('close', (event) => {
       this.socket = null;
+      if (this.pendingNickname) this.nicknameInput = this.preferredNickname;
       this.pendingNickname = '';
       if (event.code === 4001) {
         this.connectionStatus = 'disconnected';
@@ -175,7 +179,18 @@ Alpine.data('liveChat', (config = {}) => ({
 
   readSavedNickname() {
     try {
-      return this.sanitizeNickname(window.localStorage.getItem(CHAT_NICKNAME_STORAGE_KEY));
+      const savedNickname = window.localStorage.getItem(CHAT_PREFERRED_NICKNAME_STORAGE_KEY);
+      if (savedNickname) return this.sanitizeNickname(savedNickname);
+
+      const legacyNickname = this.sanitizeNickname(
+        window.localStorage.getItem(CHAT_LEGACY_NICKNAME_STORAGE_KEY),
+      );
+      const preferredNickname = legacyNickname.replace(/(?:-2)+$/u, '');
+      if (preferredNickname) {
+        window.localStorage.setItem(CHAT_PREFERRED_NICKNAME_STORAGE_KEY, preferredNickname);
+        window.localStorage.removeItem(CHAT_LEGACY_NICKNAME_STORAGE_KEY);
+      }
+      return preferredNickname;
     } catch {
       this.nicknameStorageError = '저장된 닉네임을 읽을 수 없습니다. 이번 방문에는 새 이름을 사용합니다.';
       return '';
@@ -184,7 +199,7 @@ Alpine.data('liveChat', (config = {}) => ({
 
   saveNickname(nickname) {
     try {
-      window.localStorage.setItem(CHAT_NICKNAME_STORAGE_KEY, nickname);
+      window.localStorage.setItem(CHAT_PREFERRED_NICKNAME_STORAGE_KEY, nickname);
       this.nicknameStorageError = '';
     } catch {
       this.nicknameStorageError = '닉네임을 브라우저에 저장하지 못했습니다. 새로고침하면 이름이 바뀔 수 있습니다.';
@@ -209,24 +224,23 @@ Alpine.data('liveChat', (config = {}) => ({
         return;
       }
       const pendingNickname = this.pendingNickname;
-      this.pendingNickname = '';
+      const preferredNickname = this.sanitizeNickname(payload.preferredNickname)
+        || this.preferredNickname
+        || nickname;
+      this.nickname = nickname;
+      this.preferredNickname = preferredNickname;
+      this.nicknameInput = pendingNickname || preferredNickname;
+      this.saveNickname(preferredNickname);
       if (pendingNickname) {
-        this.nickname = pendingNickname;
-        this.nicknameInput = pendingNickname;
-        this.saveNickname(pendingNickname);
         try {
           this.socket.send(JSON.stringify({ type: 'rename', nickname: pendingNickname }));
         } catch {
-          this.nickname = nickname;
-          this.nicknameInput = nickname;
-          this.saveNickname(nickname);
+          this.pendingNickname = '';
+          this.nicknameInput = preferredNickname;
           this.errorMessage = '닉네임을 변경하지 못했습니다. 연결 상태를 확인하세요.';
         }
         return;
       }
-      this.nickname = nickname;
-      this.nicknameInput = nickname;
-      this.saveNickname(nickname);
       return;
     }
 
@@ -236,9 +250,15 @@ Alpine.data('liveChat', (config = {}) => ({
         this.errorMessage = '서버에서 유효한 닉네임을 받지 못했습니다.';
         return;
       }
+      const preferredNickname = this.sanitizeNickname(payload.preferredNickname)
+        || this.pendingNickname
+        || this.preferredNickname
+        || nickname;
+      this.pendingNickname = '';
       this.nickname = nickname;
-      this.nicknameInput = nickname;
-      this.saveNickname(nickname);
+      this.preferredNickname = preferredNickname;
+      this.nicknameInput = this.preferredNickname;
+      this.saveNickname(this.preferredNickname);
       this.isRenameOpen = false;
       this.statusMessage = `닉네임을 ${nickname}(으)로 변경했습니다.`;
       return;
@@ -259,6 +279,10 @@ Alpine.data('liveChat', (config = {}) => ({
 
     if (payload.type === 'error') {
       this.errorMessage = payload.message;
+      if (this.pendingNickname) {
+        this.pendingNickname = '';
+        this.nicknameInput = this.preferredNickname;
+      }
       return;
     }
 
@@ -281,7 +305,7 @@ Alpine.data('liveChat', (config = {}) => ({
   },
 
   openNicknameEditor() {
-    this.nicknameInput = this.nickname;
+    this.nicknameInput = this.preferredNickname;
     this.errorMessage = '';
     this.isRenameOpen = true;
     this.$nextTick(() => this.$refs.nicknameField?.focus());
@@ -293,29 +317,33 @@ Alpine.data('liveChat', (config = {}) => ({
     this.errorMessage = '';
 
     if (this.connectionStatus === 'connecting' && this.socket) {
-      this.nickname = nickname;
       this.pendingNickname = nickname;
-      this.saveNickname(nickname);
+      this.nicknameInput = nickname;
       this.isRenameOpen = false;
       return;
     }
 
     if (this.connectionStatus !== 'connected' || !this.socket) {
+      this.preferredNickname = nickname;
       this.nickname = nickname;
       this.saveNickname(nickname);
       this.isRenameOpen = false;
       return;
     }
 
+    this.pendingNickname = nickname;
     try {
       this.socket.send(JSON.stringify({ type: 'rename', nickname }));
     } catch {
+      this.pendingNickname = '';
+      this.nicknameInput = this.preferredNickname;
       this.errorMessage = '닉네임을 변경하지 못했습니다. 연결 상태를 확인하세요.';
     }
   },
 
   cancelNicknameChange() {
-    this.nicknameInput = this.nickname;
+    this.pendingNickname = '';
+    this.nicknameInput = this.preferredNickname;
     this.errorMessage = '';
     this.isRenameOpen = false;
   },
