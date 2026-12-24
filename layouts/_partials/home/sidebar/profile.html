@@ -1,23 +1,33 @@
 <section class="nerdy-sidebar-card">
   <div class="relative mb-6 flex items-center gap-4">
     {{- with .avatar }}
-        {{- $avatarURL := . -}}
-        {{- $avatarWidth := 600 -}}
-        {{- $avatarHeight := 600 -}}
-        {{- $avatarPreviewPercent := $.avatar_preview_percent | default 50 -}}
-        {{- if not (hasPrefix . "http") }}
-          {{- $avatarURL = . | relURL }}
-          {{- with resources.Get . -}}
-            {{- $avatarURL = .RelPermalink -}}
-            {{- $avatarWidth = .Width -}}
-            {{- $avatarHeight = .Height -}}
-          {{- end }}
+      {{- $avatarOriginalURL := . -}}
+      {{- $avatarResource := false -}}
+      {{- $avatarWidth := 600 -}}
+      {{- $avatarHeight := 600 -}}
+      {{- $avatarPreviewPercent := $.avatar_preview_percent | default 50 -}}
+      {{- if not (hasPrefix . "http") }}
+        {{- $avatarOriginalURL = . | relURL }}
+        {{- with resources.Get . -}}
+          {{- $avatarResource = . -}}
+          {{- $avatarOriginalURL = .RelPermalink -}}
+          {{- $avatarWidth = .Width -}}
+          {{- $avatarHeight = .Height -}}
         {{- end }}
-        {{- $avatarPreviewWidth := div (mul $avatarWidth $avatarPreviewPercent) 100 -}}
-        {{- $avatarPreviewFrameWidth := add $avatarPreviewWidth 18 -}}
+      {{- end }}
+      {{- $avatarPreviewWidth := div (mul $avatarWidth $avatarPreviewPercent) 100 -}}
+      {{- $avatarPreviewHeight := div (mul $avatarHeight $avatarPreviewPercent) 100 -}}
+      {{- $avatarPreviewFrameWidth := add $avatarPreviewWidth 18 -}}
+      {{- $avatarPreviewURL := $avatarOriginalURL -}}
+      {{- with $avatarResource -}}
+        {{- $avatarPreview := .Resize (printf "%dx" $avatarPreviewWidth) -}}
+        {{- $avatarPreviewURL = $avatarPreview.RelPermalink -}}
+        {{- $avatarPreviewWidth = $avatarPreview.Width -}}
+        {{- $avatarPreviewHeight = $avatarPreview.Height -}}
+      {{- end }}
         <a
           class="group/avatar z-20 flex aspect-[30/29] w-16 shrink-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
-          href="{{ $avatarURL }}"
+          href="{{ $avatarOriginalURL }}"
           target="_blank"
           rel="noopener noreferrer"
           aria-label="{{ $.name | default "프로필" }} 사진 원본 보기"
@@ -27,7 +37,7 @@
             <img
               class="absolute max-w-none object-cover"
               style="left: -50%; top: -34.48275862%; width: 200%; height: 200%;"
-              src="{{ $avatarURL }}"
+              src="{{ $avatarOriginalURL }}"
               alt=""
               width="{{ $avatarWidth }}"
               height="{{ $avatarHeight }}"
@@ -39,10 +49,10 @@
           <span class="invisible absolute left-1/2 top-0 z-50 max-h-[80vh] max-w-[80vw] -translate-x-1/2 origin-top scale-75 rounded-xl border border-slate-300/90 bg-white/95 p-2 opacity-0 shadow-2xl transition-[opacity,scale] duration-200 group-hover/avatar:visible group-hover/avatar:scale-100 group-hover/avatar:opacity-100 group-focus-visible/avatar:visible group-focus-visible/avatar:scale-100 group-focus-visible/avatar:opacity-100 dark:border-slate-700 dark:bg-slate-950/95" style="width: {{ $avatarPreviewFrameWidth }}px;">
             <img
               class="block h-auto w-full rounded-lg object-contain"
-              src="{{ $avatarURL }}"
+              src="{{ $avatarPreviewURL }}"
               alt=""
-              width="{{ $avatarWidth }}"
-              height="{{ $avatarHeight }}"
+              width="{{ $avatarPreviewWidth }}"
+              height="{{ $avatarPreviewHeight }}"
               loading="lazy"
               decoding="async"
               style="max-height: calc(80vh - 18px);"
