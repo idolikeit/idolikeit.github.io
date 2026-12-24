@@ -1,21 +1,13 @@
-{{ $terminalData := hugo.Data.terminal | default dict }}
-{{ $config := index $terminalData "config" | default dict }}
-{{ $terminalConfig := dict
-  "user" ($config.user | default "guest")
-  "host" ($config.host | default "MacBook-Pro")
-  "directory" ($config.directory | default "~")
-  "autoCommand" ($config.auto_command | default "help")
-}}
+{{ $chatConfig := hugo.Data.chat | default dict }}
+{{ $chatEndpoint := $chatConfig.endpoint | default "" }}
 
 <div class="relative font-mono text-sm text-slate-900 dark:text-slate-100">
   <div class="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-br from-accent-cyan/10 via-indigo-300/8 to-fuchsia-300/8 blur-2xl dark:from-accent-cyan/20 dark:via-indigo-500/10 dark:to-fuchsia-500/15"></div>
   <div
     class="flex w-full flex-col overflow-hidden rounded-2xl border border-slate-300/90 bg-white/95 shadow-2xl shadow-slate-300/30 ring-1 ring-slate-900/10 backdrop-blur-md transition-all duration-200 dark:border-slate-700/80 dark:bg-slate-950/95 dark:shadow-black/30 dark:ring-black/50"
     x-bind:class="isFullscreen ? 'fixed inset-3 z-[60] h-auto min-h-0 max-h-none !w-auto sm:inset-6' : 'relative z-10 h-[540px] min-h-[540px] max-h-[540px]'"
-    x-data='terminalPortfolio({{ $terminalConfig | jsonify }})'
-    x-on:theme-changed.window="recordThemeChange($event.detail.dark)"
+    x-data='liveChat({{ dict "endpoint" $chatEndpoint | jsonify }})'
     x-on:keydown.escape.window="exitFullscreen()"
-    x-on:click="focusInput()"
     x-cloak
   >
     <div class="relative flex h-10 shrink-0 items-center gap-2 border-b border-slate-300/90 bg-slate-100/95 px-4 dark:border-slate-700/80 dark:bg-slate-800">
@@ -25,77 +17,101 @@
         <button
           class="group/maximize relative h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f] shadow-sm"
           type="button"
-          x-bind:title="isFullscreen ? 'Exit fullscreen' : 'Maximize terminal'"
-          x-bind:aria-label="isFullscreen ? 'Exit fullscreen' : 'Maximize terminal'"
-          x-on:click.stop="toggleFullscreen()"
+          x-bind:title="isFullscreen ? '전체 화면 종료' : '채팅창 크게 보기'"
+          x-bind:aria-label="isFullscreen ? '전체 화면 종료' : '채팅창 크게 보기'"
+          x-on:click="toggleFullscreen()"
         >
           <span class="absolute left-1/2 top-1/2 h-[1.5px] w-1.5 -translate-x-1/2 -translate-y-1/2 rounded bg-transparent transition-colors group-hover/traffic:bg-black/70 group-hover/maximize:bg-black/70"></span>
           <span class="absolute left-1/2 top-1/2 h-1.5 w-[1.5px] -translate-x-1/2 -translate-y-1/2 rounded bg-transparent transition-colors group-hover/traffic:bg-black/70 group-hover/maximize:bg-black/70" x-show="!isFullscreen"></span>
         </button>
       </div>
       <div class="pointer-events-none absolute inset-x-0 text-center font-sans text-xs font-medium tracking-wide text-slate-600 dark:text-slate-400">
-        {{ $config.window_title | default "guest — -bash — 80x24" }}
+        chat@idolikeit:~
+      </div>
+      <div class="ml-auto flex items-center gap-2 font-sans text-[10px] text-slate-600 dark:text-slate-400">
+        <span class="h-2 w-2 rounded-full" x-bind:class="connectionStatus === 'connected' ? 'bg-accent-emerald' : connectionStatus === 'connecting' ? 'bg-accent-amber' : 'bg-slate-400'"></span>
+        <span x-text="connectionStatus === 'connected' ? '접속 중' : connectionStatus === 'connecting' ? '연결 중' : '대기 중'"></span>
       </div>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto scroll-smooth p-4 text-slate-900 dark:text-slate-100 md:p-6" x-ref="container" role="log" aria-live="polite" aria-atomic="false" aria-label="Terminal output">
-      <div class="w-full">
-        <template x-for="(entry, index) in history" :key="index">
-          <div>
-            <div class="mb-1" x-show="entry.type === 'command'">
-              <span class="mr-2 font-bold text-slate-900 dark:text-slate-100">
-                <span x-text="`${prompt.user}@${prompt.host}`"></span>
-                <span class="text-accent-cyan" x-text="prompt.directory"></span>
-                %
+    <div class="min-h-0 flex-1 overflow-y-auto scroll-smooth p-4 text-slate-900 dark:text-slate-100 md:p-6" x-ref="container" role="log" aria-live="polite" aria-label="실시간 채팅 메시지">
+      <div class="mb-4 text-xs text-slate-500 dark:text-slate-400">
+        공개 채팅입니다. 메시지는 접속 중에만 보이며 서버에 저장되지 않습니다.
+      </div>
+
+      <div x-show="connectionStatus !== 'connected'" class="mx-auto mt-12 max-w-md rounded-xl border border-slate-200 bg-slate-50/80 p-5 dark:border-slate-700 dark:bg-slate-900/60">
+        <p class="mb-2 font-bold text-accent-cyan">대화에 참여</p>
+        <p class="mb-4 text-sm leading-6 text-slate-600 dark:text-slate-400" x-text="statusMessage"></p>
+        <form class="flex flex-col gap-3 sm:flex-row" x-on:submit.prevent="join()">
+          <label class="sr-only" for="chat-nickname">닉네임 (선택)</label>
+          <input
+            id="chat-nickname"
+            class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 font-sans text-sm text-slate-900 outline-none transition focus:border-accent-cyan dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            type="text"
+            maxlength="24"
+            autocomplete="nickname"
+            placeholder="닉네임 (비우면 guest-숫자)"
+            x-model="nicknameInput"
+            x-bind:disabled="connectionStatus === 'connecting'"
+          >
+          <button
+            class="rounded-lg bg-accent-cyan px-4 py-2 font-sans text-sm font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            type="submit"
+            x-bind:disabled="connectionStatus === 'connecting' || !endpoint"
+            x-text="connectionStatus === 'connecting' ? '연결 중...' : '참여하기'"
+          ></button>
+        </form>
+        <p class="mt-3 text-xs text-red-500" x-show="errorMessage" x-text="errorMessage"></p>
+      </div>
+
+      <div x-show="connectionStatus === 'connected'" class="space-y-2">
+        <template x-for="entry in messages" :key="entry.id">
+          <p class="break-words leading-6">
+            <span class="mr-2 text-xs text-slate-500 dark:text-slate-500" x-text="entry.time"></span>
+            <template x-if="entry.type === 'message'">
+              <span>
+                <span class="font-bold text-accent-cyan" x-text="entry.nickname"></span><span class="text-slate-500"> &gt; </span><span x-text="entry.text"></span>
               </span>
-              <span class="text-slate-900 dark:text-slate-100" x-text="entry.command"></span>
-            </div>
-            <div x-show="entry.type === 'output'" x-html="entry.html"></div>
-          </div>
+            </template>
+            <template x-if="entry.type === 'system'">
+              <span class="italic text-slate-500 dark:text-slate-400" x-text="`[system] ${entry.nickname} ${entry.text}`"></span>
+            </template>
+          </p>
         </template>
+        <p class="text-xs text-slate-500 dark:text-slate-400" x-show="messages.length === 0">아직 새 메시지가 없습니다. 먼저 인사해 보세요.</p>
       </div>
+    </div>
 
-      <div class="relative mt-2 flex cursor-text items-center" x-on:click.stop="focusInput()">
-        <span class="mr-2 font-bold text-slate-900 dark:text-slate-100">
-          <span x-text="`${prompt.user}@${prompt.host}`"></span>
-          <span class="text-accent-cyan" x-text="prompt.directory"></span>
-          %
-        </span>
-        <span class="whitespace-pre text-slate-900 dark:text-slate-100" x-text="input"></span>
-        <span class="ml-0.5 block h-[1.2em] w-2 animate-pulse bg-slate-500 dark:bg-slate-400"></span>
+    <div class="shrink-0 border-t border-slate-300/90 bg-slate-100/95 p-3 dark:border-slate-700/80 dark:bg-slate-800/50 sm:px-4">
+      <form class="flex items-center gap-2" x-show="connectionStatus === 'connected'" x-on:submit.prevent="submitMessage()">
+        <span class="hidden shrink-0 font-bold text-accent-cyan sm:inline" x-text="`${nickname} %`"></span>
+        <label class="sr-only" for="chat-message">메시지 입력</label>
         <input
-          class="absolute left-0 top-0 h-full w-full cursor-text border-none bg-transparent text-transparent opacity-0 outline-none ring-0"
+          id="chat-message"
+          class="min-w-0 flex-1 border-none bg-transparent px-1 py-2 font-mono text-sm text-slate-900 outline-none placeholder:text-slate-500 focus:ring-0 dark:text-slate-100"
           type="text"
-          aria-label="터미널 명령 입력"
+          maxlength="400"
           autocomplete="off"
-          spellcheck="false"
-          x-ref="input"
-          x-model="input"
-          x-on:keydown.enter.prevent="submit()"
-          x-bind:disabled="isProcessing"
+          placeholder="메시지를 입력하세요..."
+          x-ref="messageInput"
+          x-model="message"
         >
-      </div>
-    </div>
-
-    <div class="hide-scrollbar flex h-12 shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-t border-slate-300/90 bg-slate-100/95 px-4 dark:border-slate-700/80 dark:bg-slate-800/50">
-      <div class="mr-2 hidden select-none font-sans text-[10px] font-bold uppercase tracking-widest text-slate-600 dark:text-slate-500 sm:block">빠른 명령:</div>
-      <template x-for="command in quickCommands" :key="command.name">
         <button
-          class="rounded border border-slate-300 bg-white/80 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-700 transition-colors hover:border-accent-cyan/40 hover:bg-white hover:text-accent-cyan active:scale-95 dark:border-slate-600 dark:bg-slate-700/50 dark:text-slate-300 dark:hover:bg-slate-600"
+          class="rounded border border-slate-300 bg-white px-3 py-2 font-sans text-xs font-bold text-slate-700 transition hover:border-accent-cyan hover:text-accent-cyan disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+          type="submit"
+          x-bind:disabled="!message.trim()"
+        >보내기</button>
+        <button
+          class="rounded px-2 py-2 font-sans text-xs text-slate-500 transition hover:text-red-500"
           type="button"
-          x-text="command.label"
-          x-bind:aria-label="`터미널 명령 실행: ${command.label}`"
-          x-on:click.stop="runQuickCommand(command.name)"
-        ></button>
-      </template>
-      <button
-        class="ml-auto rounded bg-transparent px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-600 transition-colors hover:bg-slate-100 hover:text-accent-cyan active:scale-95 dark:text-slate-400 dark:hover:bg-slate-700/50"
-        type="button"
-        aria-label="터미널 출력 지우기"
-        x-on:click.stop="runQuickCommand('clear')"
-      >지우기</button>
+          x-on:click="leave()"
+        >나가기</button>
+      </form>
+      <div class="mt-2 flex items-center justify-between gap-3 text-[10px] text-slate-500 dark:text-slate-400" x-show="connectionStatus === 'connected'">
+        <span x-text="statusMessage"></span>
+        <span x-text="`${Array.from(message).length}/${maxMessageLength}`"></span>
+      </div>
+      <p class="text-xs text-red-500" x-show="connectionStatus === 'connected' && errorMessage" x-text="errorMessage"></p>
     </div>
-
-    {{ partial "terminal/command-manager.html" (dict "terminal" $terminalData) }}
   </div>
 </div>

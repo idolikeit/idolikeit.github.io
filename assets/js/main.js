@@ -53,218 +53,155 @@ Alpine.data('themeToggle', () => ({
   },
 }));
 
-Alpine.data('terminalPortfolio', (config = {}) => ({
-  commands: {},
-  quickCommands: [],
-  history: [],
-  input: '',
-  isProcessing: false,
+Alpine.data('liveChat', (config = {}) => ({
+  endpoint: '',
+  nicknameInput: '',
+  nickname: '',
+  message: '',
+  messages: [],
+  errorMessage: '',
+  connectionStatus: 'disconnected',
+  statusMessage: '',
+  socket: null,
+  nextMessageId: 0,
   isFullscreen: false,
-  bootCompleted: false,
-  reducedMotion: false,
-  prompt: {
-    user: config.user || 'guest',
-    host: config.host || 'MacBook-Pro',
-    directory: config.directory || '~',
-  },
-  autoCommand: config.autoCommand || 'help',
+  maxMessageLength: 400,
 
   init() {
-    this.reducedMotion = prefersReducedMotion();
-    this.$nextTick(() => {
-      this.loadCommands();
-      this.boot();
-    });
+    const hostname = window.location.hostname;
+    const isLocal = hostname === 'localhost'
+      || hostname === '127.0.0.1'
+      || hostname.endsWith('.localhost');
+    this.endpoint = config.endpoint || (isLocal ? 'ws://127.0.0.1:8787/api/chat' : '');
+    this.connectionStatus = this.endpoint ? 'disconnected' : 'unconfigured';
+    this.statusMessage = this.endpoint
+      ? '닉네임을 입력하거나 비워 두고 참여하세요.'
+      : '채팅 서버 주소가 아직 설정되지 않았습니다.';
   },
 
-  loadCommands() {
-    const templates = this.$root.querySelectorAll('template[data-terminal-command]');
+  join() {
+    if (!this.endpoint || this.connectionStatus === 'connecting' || this.socket) return;
 
-    templates.forEach((template) => {
-      const command = template.dataset.terminalCommand;
-      const weight = Number.parseInt(template.dataset.weight || '999', 10);
-      const definition = {
-        name: command,
-        label: template.dataset.label || command,
-        description: template.dataset.description || '',
-        quick: template.dataset.quick === 'true',
-        weight,
-        html: template.innerHTML.trim(),
-      };
+    this.connectionStatus = 'connecting';
+    this.statusMessage = '채팅 서버에 연결하고 있습니다...';
+    this.errorMessage = '';
+    this.messages = [];
 
-      this.commands[command] = definition;
+    let socket;
+    try {
+      const url = new URL(this.endpoint);
+      url.searchParams.set('name', this.nicknameInput.trim());
+      socket = new WebSocket(url);
+    } catch {
+      this.connectionStatus = 'error';
+      this.statusMessage = '채팅 서버 주소를 확인할 수 없습니다.';
+      return;
+    }
 
-      if (definition.quick) {
-        this.quickCommands.push(definition);
+    this.socket = socket;
+    socket.addEventListener('open', () => {
+      this.connectionStatus = 'connected';
+      this.statusMessage = '연결되었습니다. 메시지를 입력하세요.';
+      this.focusInput();
+    });
+    socket.addEventListener('message', (event) => this.receiveMessage(event.data));
+    socket.addEventListener('error', () => {
+      this.connectionStatus = 'error';
+      this.statusMessage = '채팅 서버에 연결할 수 없습니다.';
+    });
+    socket.addEventListener('close', () => {
+      this.socket = null;
+      if (this.connectionStatus !== 'error') {
+        this.connectionStatus = 'disconnected';
+        this.statusMessage = '연결이 종료되었습니다. 다시 참여할 수 있습니다.';
       }
     });
-
-    this.quickCommands.sort((a, b) => a.weight - b.weight || a.label.localeCompare(b.label));
   },
 
-  async boot() {
-    this.isProcessing = true;
-
-    const now = new Date();
-    const bootMessages = [
-      'System initializing...',
-      'Loading profile modules: OK',
-      `Restored session: ${now.toDateString()}`,
-    ];
-
-    for (const message of bootMessages) {
-      this.pushOutput(`<div class="mb-1 text-xs text-slate-600 dark:text-slate-500">${this.escapeHtml(message)}</div>`);
-      await this.wait(this.reducedMotion ? 0 : 100);
+  receiveMessage(rawMessage) {
+    let payload;
+    try {
+      payload = JSON.parse(rawMessage);
+    } catch {
+      this.errorMessage = '서버 응답을 읽을 수 없습니다.';
+      return;
     }
 
-    this.pushOutput('<div class="mb-4 mt-2 text-slate-700 dark:text-slate-400">Type <span class="font-bold text-accent-cyan">help</span> to see available commands.</div>');
+    if (payload.type === 'welcome') {
+      this.nickname = payload.nickname;
+      return;
+    }
 
-    this.isProcessing = false;
-    this.bootCompleted = true;
-    this.focusInput();
+    if (payload.type === 'error') {
+      this.errorMessage = payload.message;
+      return;
+    }
 
-    if (this.autoCommand) {
-      await this.processCommand(this.autoCommand, true);
+    if (payload.type === 'message' || payload.type === 'system') {
+      this.messages.push({
+        id: this.nextMessageId++,
+        type: payload.type,
+        nickname: payload.nickname,
+        text: payload.text,
+        time: this.formatTime(payload.time),
+      });
+      this.scrollToBottom();
     }
   },
 
-  recordThemeChange(isDark) {
-    if (!this.bootCompleted) return;
-    const mode = isDark ? 'Dark' : 'Light';
-    this.pushOutput(`<div class="mb-4 text-xs italic text-slate-700 dark:text-slate-400">[System] Theme switched to ${mode} mode.</div>`);
+  formatTime(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
   },
 
-  async submit() {
-    const command = this.input.trim();
-    await this.processCommand(command);
+  submitMessage() {
+    const text = this.message.trim();
+    if (!text || this.connectionStatus !== 'connected' || !this.socket) return;
+
+    if (Array.from(text).length > this.maxMessageLength) {
+      this.errorMessage = `메시지는 ${this.maxMessageLength}자까지 보낼 수 있습니다.`;
+      return;
+    }
+
+    try {
+      this.socket.send(JSON.stringify({ type: 'message', text }));
+      this.message = '';
+      this.errorMessage = '';
+    } catch {
+      this.errorMessage = '메시지를 보내지 못했습니다. 연결 상태를 확인하세요.';
+    }
   },
 
-  async runQuickCommand(command) {
-    await this.processCommand(command, true);
+  leave() {
+    if (!this.socket) return;
+    this.statusMessage = '채팅에서 나가는 중입니다...';
+    this.socket.close(1000, 'Participant left');
   },
 
   toggleFullscreen() {
     this.isFullscreen = !this.isFullscreen;
-    this.updateFullscreenState();
+    document.body.classList.toggle('overflow-hidden', this.isFullscreen);
   },
 
   exitFullscreen() {
     if (!this.isFullscreen) return;
     this.isFullscreen = false;
-    this.updateFullscreenState();
-  },
-
-  updateFullscreenState() {
-    document.body.classList.toggle('overflow-hidden', this.isFullscreen);
-    this.focusInput();
-  },
-
-  async processCommand(commandString, simulateTyping = false) {
-    if (this.isProcessing) return;
-
-    this.isProcessing = true;
-
-    if (simulateTyping) {
-      this.input = '';
-      await this.typeCommand(commandString);
-      await this.wait(this.reducedMotion ? 0 : 150);
-    }
-
-    this.pushCommand(commandString);
-    this.input = '';
-
-    const args = commandString.split(' ').filter(Boolean);
-    const command = (args[0] || '').toLowerCase();
-
-    if (command === 'clear') {
-      this.history = [];
-      this.isProcessing = false;
-      this.focusInput();
-      return;
-    }
-
-    const output = this.resolveCommand(command, args);
-
-    if (output) {
-      this.pushOutput(output);
-    }
-
-    this.isProcessing = false;
-    this.focusInput();
-  },
-
-  resolveCommand(command, args) {
-    if (!command) return '';
-
-    if (command === 'date') {
-      return `<div class="mb-4 text-slate-800 dark:text-slate-300">${this.escapeHtml(new Date().toString())}</div>`;
-    }
-
-    if (command === 'echo') {
-      return `<div class="mb-4 text-slate-800 dark:text-slate-300">${this.escapeHtml(args.slice(1).join(' '))}</div>`;
-    }
-
-    if (command === 'sudo') {
-      return '<div class="mb-4 font-bold text-red-500">guest is not in the sudoers file. This incident will be reported.</div>';
-    }
-
-    if (this.commands[command]) {
-      return `<div class="mb-4 text-slate-800 dark:text-slate-300">${this.commands[command].html}</div>`;
-    }
-
-    return `<div class="mb-4 text-red-400">bash: ${this.escapeHtml(command)}: command not found. Type 'help' to see available commands.</div>`;
-  },
-
-  pushCommand(command) {
-    this.history.push({ type: 'command', command });
-    this.scrollToBottom();
-  },
-
-  pushOutput(html) {
-    this.history.push({ type: 'output', html });
-    this.scrollToBottom();
-  },
-
-  async typeCommand(command) {
-    if (this.reducedMotion) {
-      this.input = command;
-      this.scrollToBottom();
-      return;
-    }
-
-    for (const char of command) {
-      this.input += char;
-      this.scrollToBottom();
-      await this.wait(20 + Math.random() * 40);
-    }
-  },
-
-  focusInput() {
-    this.$nextTick(() => {
-      this.$refs.input?.focus();
-      this.scrollToBottom();
-    });
+    document.body.classList.remove('overflow-hidden');
   },
 
   scrollToBottom() {
     this.$nextTick(() => {
-      if (this.$refs.container) {
-        this.$refs.container.scrollTop = this.$refs.container.scrollHeight;
-      }
+      if (this.$refs.container) this.$refs.container.scrollTop = this.$refs.container.scrollHeight;
     });
   },
 
-  wait(milliseconds) {
-    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+  focusInput() {
+    this.$nextTick(() => this.$refs.messageInput?.focus());
   },
 
-  escapeHtml(value) {
-    return String(value)
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;')
-      .replaceAll("'", '&#039;');
+  destroy() {
+    if (this.socket) this.socket.close(1000, 'Page closed');
   },
 }));
 

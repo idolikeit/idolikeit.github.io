@@ -11,6 +11,8 @@
     "portless:trust": "PORTLESS_STATE_DIR=\"${PORTLESS_STATE_DIR:-$HOME/.portless}\" portless trust",
     "dev": "npm run server",
     "deploy": "npm run build && wrangler deploy",
+    "chat:dev": "wrangler dev --config wrangler.chat.jsonc --port 8787",
+    "chat:deploy": "wrangler deploy --config wrangler.chat.jsonc",
     "preview": "npm run build && wrangler dev"
   },
   "devDependencies": {
