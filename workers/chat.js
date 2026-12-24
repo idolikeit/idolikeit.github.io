@@ -7,8 +7,22 @@ const ALLOWED_ORIGINS = new Set([
 const MAX_CONNECTIONS = 100;
 const MAX_MESSAGE_LENGTH = 400;
 const MAX_NICKNAME_LENGTH = 24;
+const MAX_RECENT_MESSAGES = 5;
 const MESSAGE_INTERVAL_MS = 700;
+const RECENT_MESSAGES_KEY = "recent-messages";
 const LOCAL_ORIGIN = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/u;
+const PROFANITY_PATTERNS = [
+  /씨발/iu,
+  /시발(?!점)/iu,
+  /ㅅㅂ/iu,
+  /좆/iu,
+  /존나/iu,
+  /개새끼/iu,
+  /fuck/iu,
+  /shit/iu,
+  /bitch/iu,
+  /asshole/iu,
+];
 
 function jsonResponse(body, status) {
   return new Response(JSON.stringify(body), {
@@ -31,6 +45,14 @@ function makeGuestName() {
   const value = new Uint32Array(1);
   crypto.getRandomValues(value);
   return `guest-${(value[0] % 900000) + 100000}`;
+}
+
+function containsProfanity(value) {
+  const normalized = String(value || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}\p{Cf}]/gu, "");
+  return PROFANITY_PATTERNS.some((pattern) => pattern.test(normalized));
 }
 
 export default {
@@ -66,8 +88,21 @@ export class ChatRoom {
       return jsonResponse({ error: "The chat is full. Try again later." }, 503);
     }
 
-    const requestedName = sanitizeNickname(new URL(request.url).searchParams.get("name"));
-    const nickname = requestedName || makeGuestName();
+    let recentMessages;
+    try {
+      const savedMessages = await this.ctx.storage.get(RECENT_MESSAGES_KEY);
+      recentMessages = Array.isArray(savedMessages)
+        ? savedMessages
+          .filter((entry) => entry && typeof entry.text === "string" && !containsProfanity(entry.text))
+          .slice(-MAX_RECENT_MESSAGES)
+        : [];
+    } catch (error) {
+      console.error("Could not load recent chat messages.", error);
+      return jsonResponse({ error: "Recent chat messages are unavailable." }, 503);
+    }
+
+    const requestedName = sanitizeNickname(new URL(request.url).searchParams.get("name")) || makeGuestName();
+    const nickname = this.getUniqueNickname(requestedName);
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
@@ -77,15 +112,17 @@ export class ChatRoom {
     server.send(JSON.stringify({ type: "welcome", nickname }));
     this.broadcast({
       type: "system",
+      event: "presence",
       nickname,
       text: "채팅에 참여했습니다.",
       time: new Date().toISOString(),
     }, server);
+    server.send(JSON.stringify({ type: "history", messages: recentMessages }));
 
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  webSocketMessage(socket, message) {
+  async webSocketMessage(socket, message) {
     if (typeof message !== "string") {
       this.sendError(socket, "텍스트 메시지만 보낼 수 있습니다.");
       return;
@@ -133,16 +170,41 @@ export class ChatRoom {
 
     attachment.lastMessageAt = now;
     socket.serializeAttachment(attachment);
-    this.broadcast({
+    if (containsProfanity(text)) {
+      this.sendError(socket, "욕설이 포함된 메시지는 전송되지 않습니다.");
+      return;
+    }
+
+    const chatMessage = {
       type: "message",
       nickname: attachment.nickname,
       text,
       time: new Date(now).toISOString(),
-    });
+    };
+
+    try {
+      await this.ctx.storage.transaction(async (transaction) => {
+        const savedMessages = await transaction.get(RECENT_MESSAGES_KEY);
+        const recentMessages = Array.isArray(savedMessages)
+          ? savedMessages.filter((entry) => entry && typeof entry.text === "string" && !containsProfanity(entry.text))
+          : [];
+        await transaction.put(
+          RECENT_MESSAGES_KEY,
+          [...recentMessages, chatMessage].slice(-MAX_RECENT_MESSAGES),
+        );
+      });
+    } catch (error) {
+      console.error("Could not save recent chat message.", error);
+      this.sendError(socket, "메시지를 기록하지 못해 전송하지 않았습니다. 다시 시도하세요.");
+      return;
+    }
+
+    this.broadcast(chatMessage);
   }
 
   renameSocket(socket, requestedName) {
-    const nickname = sanitizeNickname(requestedName) || makeGuestName();
+    const baseName = sanitizeNickname(requestedName) || makeGuestName();
+    const nickname = this.getUniqueNickname(baseName, socket);
     const attachment = socket.deserializeAttachment();
     const now = Date.now();
     if (now - (attachment.lastNicknameChangeAt || 0) < 1000) {
@@ -163,12 +225,35 @@ export class ChatRoom {
     }, socket);
   }
 
+  getUniqueNickname(baseName, excludedSocket = null) {
+    const activeNames = new Set();
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket === excludedSocket || socket.readyState !== WebSocket.OPEN) continue;
+      const nickname = socket.deserializeAttachment()?.nickname;
+      if (nickname) activeNames.add(nickname.toLowerCase());
+    }
+
+    let nickname = baseName;
+    let suffix = 2;
+    while (activeNames.has(nickname.toLowerCase())) {
+      const suffixText = `-${suffix}`;
+      const prefix = Array.from(baseName)
+        .slice(0, MAX_NICKNAME_LENGTH - suffixText.length)
+        .join("");
+      nickname = `${prefix}${suffixText}`;
+      suffix += 1;
+    }
+
+    return nickname;
+  }
+
   webSocketClose(socket) {
     const attachment = socket.deserializeAttachment();
     if (!attachment?.nickname) return;
 
     this.broadcast({
       type: "system",
+      event: "presence",
       nickname: attachment.nickname,
       text: "채팅에서 나갔습니다.",
       time: new Date().toISOString(),

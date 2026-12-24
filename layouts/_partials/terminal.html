@@ -13,7 +13,15 @@
     <div class="relative flex h-10 shrink-0 items-center gap-2 border-b border-slate-300/90 bg-slate-100/95 px-4 dark:border-slate-700/80 dark:bg-slate-800">
       <div class="group/traffic flex items-center gap-2">
         <div class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ff5f56] shadow-sm"></div>
-        <div class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e] shadow-sm"></div>
+        <button
+          class="relative h-3.5 w-3.5 rounded-full border border-black/20 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
+          type="button"
+          x-bind:class="showPresenceMessages ? 'bg-[#ffbd2e]' : 'bg-slate-400'"
+          x-bind:title="showPresenceMessages ? '입장·퇴장 알림 끄기' : '입장·퇴장 알림 켜기'"
+          x-bind:aria-label="showPresenceMessages ? '입장·퇴장 알림 끄기' : '입장·퇴장 알림 켜기'"
+          x-bind:aria-pressed="showPresenceMessages"
+          x-on:click="togglePresenceMessages()"
+        ></button>
         <button
           class="group/maximize relative h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f] shadow-sm"
           type="button"
@@ -67,17 +75,18 @@
 
     <div class="min-h-0 flex-1 overflow-y-auto scroll-smooth p-4 text-slate-900 dark:text-slate-100 md:p-6" x-ref="container" role="log" aria-live="polite" aria-label="실시간 채팅 메시지">
       <div class="mb-4 text-xs text-slate-500 dark:text-slate-400">
-        공개 채팅입니다. 메시지는 접속 중에만 보이며 서버에 저장되지 않습니다.
+        공개 채팅입니다. 최근 메시지 5개는 서버에 보관되며, 욕설 메시지는 전송되지 않습니다.
       </div>
 
       <div x-show="connectionStatus !== 'connected'" class="mx-auto mt-12 max-w-md text-center text-sm text-slate-500 dark:text-slate-400">
         <p><span class="font-bold text-accent-cyan" x-text="nickname"></span> 이름으로 자동 접속합니다.</p>
         <p class="mt-2" x-text="statusMessage"></p>
+        <p class="mt-2 text-xs text-amber-600 dark:text-amber-400" x-show="nicknameStorageError" x-text="nicknameStorageError"></p>
       </div>
 
       <div x-show="connectionStatus === 'connected'" class="space-y-2">
         <template x-for="entry in messages" :key="entry.id">
-          <p class="break-words leading-6">
+          <p class="break-words leading-6" x-show="showPresenceMessages || entry.event !== 'presence'">
             <span class="mr-2 text-xs text-slate-500 dark:text-slate-500" x-text="entry.time"></span>
             <template x-if="entry.type === 'message'">
               <span>
@@ -118,6 +127,7 @@
         <span x-text="`${Array.from(message).length}/${maxMessageLength}`"></span>
       </div>
       <p class="text-xs text-red-500" x-show="connectionStatus === 'connected' && errorMessage" x-text="errorMessage"></p>
+      <p class="text-xs text-amber-600 dark:text-amber-400" x-show="connectionStatus === 'connected' && nicknameStorageError" x-text="nicknameStorageError"></p>
     </div>
   </div>
 </div>
