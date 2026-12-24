@@ -4,15 +4,9 @@ description: 연락 방법
 quick: true
 weight: 50
 intro: 함께 멋진 서비스를 만들어 보아요!
-email: hello@gopher.dev
+email: bmin.jeon@gmail.com
 links:
   - label: GitHub
-    text: https://github.com/gopher
-    url: https://github.com/gopher
-  - label: LinkedIn
-    text: https://linkedin.com/in/gopher
-    url: https://linkedin.com/in/gopher
-  - label: X
-    text: "@gopher"
-    url: https://x.com/gopher
-outro: 언제든 메시지를 보내거나 위 명령어로 더 많은 정보를 확인하세요.
+    text: https://github.com/idolikeit
+    url: https://github.com/idolikeit
+outro: 아무것도 하기 싫다.
