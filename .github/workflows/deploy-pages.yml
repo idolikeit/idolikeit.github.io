@@ -38,7 +38,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
 
       - name: Setup Pages
@@ -47,6 +47,9 @@ jobs:
 
       - name: Install Node.js dependencies
         run: npm ci
+
+      - name: Add local CLI tools to PATH
+        run: echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Build with Hugo
         env:
