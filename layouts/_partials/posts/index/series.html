@@ -14,11 +14,13 @@
   {{- end -}}
 {{- end -}}
 
-{{- range $seriesGroup := ($pages.GroupByParam "series") -}}
-  {{- if $seriesGroup.Key -}}
-    {{- $seriesKey := $seriesGroup.Key | urlize -}}
-    {{- if not (in $seenSeriesKeys $seriesKey) -}}
-      {{- $seriesItems = $seriesItems | append (dict "key" $seriesGroup.Key "pages" $seriesGroup.Pages.ByWeight "weight" 0) -}}
+{{- if gt (len $pages) 0 -}}
+  {{- range $seriesGroup := ($pages.GroupByParam "series") -}}
+    {{- if $seriesGroup.Key -}}
+      {{- $seriesKey := $seriesGroup.Key | urlize -}}
+      {{- if not (in $seenSeriesKeys $seriesKey) -}}
+        {{- $seriesItems = $seriesItems | append (dict "key" $seriesGroup.Key "pages" $seriesGroup.Pages.ByWeight "weight" 0) -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

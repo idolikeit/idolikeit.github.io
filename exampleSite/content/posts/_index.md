@@ -1,11 +1,9 @@
 ---
-title: Documentation
-description: Learn how to install, organize, and customize a Nerdy site.
+title: 블로그
+description: 새 글을 추가해 나만의 블로그를 만들어 보세요.
 type: posts
 cascade:
   - type: posts
     target:
       kind: page
 ---
-
-Start with the quick start, then use the guides for content organization, home page customization, terminal commands, colors, and reference examples.
