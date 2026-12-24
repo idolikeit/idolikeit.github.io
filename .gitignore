@@ -6,9 +6,15 @@ resources/_gen/
 .agent-task
 .reasonix/
 
-# wrangler files
+# Wrangler files
 .wrangler
 .dev.vars*
 !.dev.vars.example
 .env*
 !.env.example
+
+# Jekyll files
+_site/
+.sass-cache/
+.jekyll-cache/
+.jekyll-metadata
