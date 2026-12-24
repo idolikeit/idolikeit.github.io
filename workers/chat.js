@@ -39,8 +39,8 @@ function sanitizeNickname(value) {
   )
     .slice(0, MAX_NICKNAME_LENGTH)
     .join("");
-  const legacyGuestNickname = nickname.match(/^(guest-\d{6})(?:-2)+$/u);
-  return legacyGuestNickname ? legacyGuestNickname[1] : nickname;
+  const legacyGuestNickname = nickname.match(/^(guest-\d{6})(?:-\d+)+$/u);
+  return legacyGuestNickname ? makeGuestName(legacyGuestNickname[1]) : nickname;
 }
 
 function sanitizeClientId(value) {
@@ -54,8 +54,12 @@ function makeSixDigitId() {
   return String((value[0] % 900000) + 100000);
 }
 
-function makeGuestName() {
-  return `guest-${makeSixDigitId()}`;
+function makeGuestName(excludedName = "") {
+  let nickname;
+  do {
+    nickname = `guest-${makeSixDigitId()}`;
+  } while (nickname === excludedName);
+  return nickname;
 }
 
 function isGuestNickname(nickname) {
