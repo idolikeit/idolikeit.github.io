@@ -1,9 +1,10 @@
 id: activity-logs
 type: activity
 icon: clock
-title: Activity Log
+title: 활동 기록
 activityLimit: 20
 lookbackDays: 15
+dateFormat: "2006년 1월 2일"
 includePosts: true
 postSection: posts
 items:

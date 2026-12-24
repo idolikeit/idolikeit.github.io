@@ -18,15 +18,15 @@
       {{ end }}
     {{ else }}
       {{ partial "components/empty-state.html" (dict "class" "sm:col-span-2" "parts" (slice
-        (dict "text" "No logs yet. Add Markdown files under ")
+        (dict "text" "아직 글이 없습니다. 다음 경로에 Markdown 파일을 추가하세요: ")
         (dict "type" "code" "text" (printf "content/%s" $section))
-        (dict "text" " and they will appear here automatically.")
+        (dict "text" " 추가한 글은 여기에 자동으로 표시됩니다.")
       )) }}
     {{ end }}
 
     {{ if or $hasPosts $hasFallbackPosts }}
       <a class="group flex items-center justify-center nerdy-card-dashed p-5" href="{{ relURL (printf "%s/" $section) }}">
-        <span class="font-mono text-sm nerdy-muted transition-colors group-hover:text-accent-cyan">{{ .view_all_label | default "View All Logs ->" }}</span>
+        <span class="font-mono text-sm nerdy-muted transition-colors group-hover:text-accent-cyan">{{ .view_all_label | default "모든 글 보기 ->" }}</span>
       </a>
     {{ end }}
   </div>

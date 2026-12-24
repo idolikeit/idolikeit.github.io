@@ -1,56 +1,25 @@
 profile:
-  name: "Mr. Gopher"
-  title: Backend Developer
-  avatar: "images/gopher.png"
-  description: Building scalable systems. Obsessed with clean code and modern web
-    architectures.
+  name: "수채화"
+  title: 개백수
+  avatar: "images/img.jpg"
+  description: 뭔가 집중이 잘 안된다.
   status:
-    label: Status
-    value: Open to Senior Roles
-    preference_label: Pref
-    preference: 100% Remote / Async
+    label: 상태
+    value: 메롱
+    preference_label: 요즘 하는일
+    preference: 게임 / 책읽기
   links:
-    - icon: website
-      label: nerdy.hugo-themes.com
-      url: https://nerdy.hugo-themes.com
     - icon: github
-      label: github.com/gopher
-      url: https://github.com/gopher
-    - icon: linkedin
-      label: linkedin.com/in/gopher
-      url: https://linkedin.com/in/gopher
-    - icon: x
-      label: "@gopher"
-      url: https://x.com/gopher
-    - icon: mail
-      label: hello@gopher.dev
-      url: mailto:hello@gopher.dev
+      label: idolikeit/TextViewer
+      url: https://github.com/idolikeit/TextViewer
+    - icon: github
+      label: idolikeit/TextRefiner
+      url: https://github.com/idolikeit/TextRefiner
 
 sections:
-  - id: profile-stats
-    type: stats
-    title: Profile Stats
-    items:
-      - label: Experience
-        value: 5+ yrs
-        accent: emerald
-      - label: Focus
-        value: Scalable Backends
-        accent: cyan
-      - label: Debugging
-        value: Persistent
-        accent: amber
-      - label: Architecture
-        value: Pragmatic
-        accent: purple
   - id: core-stack
     type: tags
-    title: Core Stack
+    title: 태그
     items:
-      - Go
-      - Docker
-      - Kubernetes
-      - PostgreSQL
-      - AWS
-      - GCP
-      - Terraform
+      - TextViewer
+      - TextRefiner

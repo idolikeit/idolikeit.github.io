@@ -1,4 +1,4 @@
 {{- $info := .info | default dict -}}
-{{- $title := $info.title | default "Untitled post" -}}
+{{- $title := $info.title | default "제목 없는 글" -}}
 {{- $url := $info.url | default "#" -}}
-Published post <a class="nerdy-link" href="{{ $url }}">{{ $title }}</a>.
+새 글 게시 <a class="nerdy-link" href="{{ $url }}">{{ $title }}</a>.

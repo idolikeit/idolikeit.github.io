@@ -1,15 +1,15 @@
 name: about
-label: About
-description: Information about me
+label: 소개
+description: 저에 대한 정보
 quick: true
 weight: 10
-greeting: Hello, World!
-person_name: "Mr. Gopher"
-summary: I specialize in writing clean, efficient, and robust code.
+greeting: 안녕하세요!
+person_name: "고퍼"
+summary: 깔끔하고 효율적이며 안정적인 코드를 작성하는 일을 전문으로 합니다.
 details:
-  - My journey in software development started with a fascination for how things
-    work under the hood. Today, I build scalable web applications, design
-    RESTful APIs, and occasionally tinker with system-level programming.
+  - 소프트웨어 개발 여정은 시스템 내부가 어떻게 동작하는지에 대한 호기심에서 시작했습니다.
+    지금은 확장 가능한 웹 애플리케이션과 RESTful API를 설계하며, 시스템 프로그래밍도
+    가끔씩 다룹니다.
 quote:
-  text: First, solve the problem. Then, write the code.
-  author: John Johnson
+  text: 먼저 문제를 해결한 다음 코드를 작성하세요.
+  author: 존 존슨

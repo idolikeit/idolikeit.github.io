@@ -5,15 +5,15 @@
 <div class="hidden" aria-hidden="true">
   <template
     data-terminal-command="help"
-    data-label="Help"
-    data-description="List available commands"
+    data-label="도움말"
+    data-description="사용 가능한 명령어 목록"
     data-weight="0"
   >{{ partial "terminal/commands/help.html" (dict "commands" $commands "builtins" $builtins) }}</template>
 
   <template
     data-terminal-command="whoami"
-    data-label="Whoami"
-    data-description="Print current user"
+    data-label="사용자"
+    data-description="현재 사용자 출력"
     data-weight="90"
   >{{ partial "terminal/commands/whoami.html" $config }}</template>
 

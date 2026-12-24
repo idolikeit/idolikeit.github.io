@@ -1,33 +1,33 @@
 name: skills
-label: Skills
-description: My technical stack
+label: 기술
+description: 기술 스택
 quick: true
 weight: 20
 categories:
-  - key: core_languages
+  - key: 핵심 언어
     items:
       - JavaScript
       - TypeScript
       - Python
       - HTML/CSS
-  - key: frontend
+  - key: 프론트엔드
     items:
       - React.js
       - Next.js
       - Tailwind CSS
       - Redux
-  - key: backend
+  - key: 백엔드
     items:
       - Node.js
       - Express
       - Django
       - REST APIs
-  - key: database
+  - key: 데이터베이스
     items:
       - PostgreSQL
       - MongoDB
       - Redis
-  - key: devops_tools
+  - key: 데브옵스 도구
     items:
       - Git
       - Docker

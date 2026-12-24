@@ -1,39 +1,19 @@
 id: featured-projects
 type: projects
 icon: code
-title: Featured Projects
+title: 주요 프로젝트
 items:
-  - title: Nexus API Gateway
-    role: Technical lead
-    description: A high-performance API gateway built in Go, capable of handling
-      50k+ req/sec with dynamic routing, rate limiting, and real-time
-      observability.
-    tech:
-      - Go
-      - Redis
-      - Docker
+  - title: Text Viewer
+    description: 책과 텍스트 문서를 편하게 읽을 수 있도록 보여주는 텍스트 뷰어입니다.
     accent: purple
-    type: Work
-    stars: 2.4k
     links:
-      - label: Code
-        url: https://github.com/gopher/nexus-api-gateway
+      - label: GitHub
+        url: https://github.com/idolikeit/TextViewer
         icon: github
-      - label: Live Demo
-        url: https://demo.example.com/nexus-api-gateway
-        icon: external
-  - title: NetOps CLI
-    role: Creator & maintainer
-    description: A terminal-based toolkit written in Rust for diagnosing network
-      latencies and container orchestration bottlenecks.
-    tech:
-      - Rust
-      - Tokio
-      - Docker
+  - title: Text Refiner
+    description: 텍스트를 읽기 쉽게 다듬고 가독성을 높여 주는 패치 도구입니다.
     accent: cyan
-    type: Personal
-    stars: 890
     links:
-      - label: Code
-        url: https://github.com/gopher/netops-cli
+      - label: GitHub
+        url: https://github.com/idolikeit/TextRefiner
         icon: github

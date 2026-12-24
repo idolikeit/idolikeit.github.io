@@ -1,9 +1,9 @@
 name: contact
-label: Contact
-description: How to reach me
+label: 연락처
+description: 연락 방법
 quick: true
 weight: 50
-intro: Let's build something awesome together!
+intro: 함께 멋진 서비스를 만들어 보아요!
 email: hello@gopher.dev
 links:
   - label: GitHub
@@ -15,4 +15,4 @@ links:
   - label: X
     text: "@gopher"
     url: https://x.com/gopher
-outro: Drop me a line or run the commands above to explore more.
+outro: 언제든 메시지를 보내거나 위 명령어로 더 많은 정보를 확인하세요.

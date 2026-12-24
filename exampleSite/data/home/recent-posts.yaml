@@ -1,7 +1,7 @@
 id: recent-posts
 type: recent-posts
 icon: article
-title: Recent Posts
+title: 최근 글
 limit: 3
 section: posts
-view_all_label: View all posts ->
+view_all_label: 모든 글 보기 ->

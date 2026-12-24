@@ -5,12 +5,12 @@ window_title: "guest@portfolio:~"
 auto_command: about
 builtins:
   - name: clear
-    description: Clear terminal output
+    description: 터미널 출력 지우기
   - name: whoami
-    description: Print current user
+    description: 현재 사용자 출력
   - name: date
-    description: Display current system date
+    description: 현재 시스템 날짜 표시
   - name: echo
-    description: Print text back to the terminal
+    description: 입력한 텍스트를 터미널에 출력
   - name: sudo
-    description: Try elevated privileges
+    description: 관리자 권한 시도
