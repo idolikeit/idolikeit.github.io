@@ -12,16 +12,100 @@ const MESSAGE_INTERVAL_MS = 700;
 const RECENT_MESSAGES_KEY = "recent-messages";
 const LOCAL_ORIGIN = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/u;
 const PROFANITY_PATTERNS = [
+  // 1. 한국어 대표 비속어 및 변형 (정상 단어 오탐 방지 포함)
   /씨발/iu,
-  /시발(?!점)/iu,
-  /ㅅㅂ/iu,
+  /씨팔/iu,
+  /씨바/iu,
+  /씨빨/iu,
+  /시발(?!점|역|선|처)/iu, // '시발점', '시발역' 등 정상 단어 제외
+  /시팔/iu,
+  /시바(?!견|이누)/iu,     // '시바견' 제외
+  /썅/iu,
+  /쌍놈/iu,
+  /쌍년/iu,
   /좆/iu,
+  /좇/iu,
   /존나/iu,
+  /졸라/iu,
   /개새끼/iu,
-  /fuck/iu,
-  /shit/iu,
-  /bitch/iu,
-  /asshole/iu,
+  /개새기/iu,
+  /개색기/iu,
+  /개세끼/iu,
+  /개쉐끼/iu,
+  /새끼(?!손가락|발가락|고양이|강아지|거미|줄)/iu, // 동물/신체 표현 제외
+  /병신/iu,
+  /븅신/iu,
+  /빙신/iu,
+  /지랄/iu,
+  /염병/iu,
+  /엠병/iu,
+  /미친놈/iu,
+  /미친년/iu,
+  /미친새끼/iu,
+  /호로새끼/iu,
+  /후레자식/iu,
+  /개같/iu,
+  /개소리/iu,
+  /개소리/iu,
+  /닥쳐/iu,
+  /아가리/iu,
+  /주둥이/iu,
+  /창녀/iu,
+  /창놈/iu,
+  /걸레(?!질|받이)/iu,     // 청소 도구 제외
+  /보지(?!마|말|않)/iu,     // '보지 마' 등 동사 활용 제외
+  /자지(?!마|말|않)/iu,     // '자지 마' 등 동사 활용 제외
+  /섹스/iu,
+  /야동/iu,
+
+  // 2. 가족 비하 및 패드립 관련
+  /느금마/iu,
+  /느금/iu,
+  /니미/iu,
+  /니애미/iu,
+  /니애비/iu,
+  /애미/iu,
+  /애비/iu,
+  /엠창/iu,
+
+  // 3. 혐오·비하 은어
+  /한남(?!동|대|역|부)/iu, // '한남동', '한남대' 등 지명/기관 제외
+  /한녀/iu,
+  /김치녀/iu,
+  /맘충/iu,
+  /틀딱/iu,
+  /급식충/iu,
+  /장애인(?!복지|시설|주차|석|등급)/iu, // 공공/복지 문맥 제외
+  /애자(?!기)/iu,          // '애자기' 등 제외
+
+  // 4. 초성 및 자모 우회 표현
+  /ㅅㅂ/iu,
+  /ㅆㅂ/iu,
+  /ㅂㅅ/iu,
+  /ㅈㄹ/iu,
+  /ㅈㄴ/iu,
+  /ㄲㅈ/iu,
+  /ㅁㅊ/iu,
+  /ㄴㄱㅁ/iu,
+  /ㅇㅁ/iu,
+  /ㅗ/iu,
+
+  // 5. 영어 욕설 및 비속어 (단어 경계 \b 적용으로 정상 영단어 오탐 방지)
+  /\bfuck\w*/iu,
+  /\bf\*+k/iu,
+  /\bshit\w*/iu,
+  /\bbitch\w*/iu,
+  /\basshole\w*/iu,
+  /\bbastard\w*/iu,
+  /\bdick\w*/iu,
+  /\bpussy\w*/iu,
+  /\bcunt\w*/iu,
+  /\bwhore\w*/iu,
+  /\bslut\w*/iu,
+  /\bmotherfucker\w*/iu,
+  /\bnigger\w*/iu,
+  /\bnigga\w*/iu,
+  /\bretard\w*/iu,
 ];
 
 function jsonResponse(body, status) {
