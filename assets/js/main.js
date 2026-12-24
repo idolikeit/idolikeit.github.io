@@ -64,6 +64,9 @@ Alpine.data('liveChat', (config = {}) => ({
   statusMessage: '',
   socket: null,
   nextMessageId: 0,
+  reconnectTimer: null,
+  isDestroyed: false,
+  isRenameOpen: false,
   isFullscreen: false,
   maxMessageLength: 400,
 
@@ -73,24 +76,26 @@ Alpine.data('liveChat', (config = {}) => ({
       || hostname === '127.0.0.1'
       || hostname.endsWith('.localhost');
     this.endpoint = config.endpoint || (isLocal ? 'ws://127.0.0.1:8787/api/chat' : '');
+    this.nickname = this.makeGuestName();
+    this.nicknameInput = this.nickname;
     this.connectionStatus = this.endpoint ? 'disconnected' : 'unconfigured';
     this.statusMessage = this.endpoint
-      ? '닉네임을 입력하거나 비워 두고 참여하세요.'
+      ? '채팅 서버에 자동으로 연결하고 있습니다...'
       : '채팅 서버 주소가 아직 설정되지 않았습니다.';
+    if (this.endpoint) this.join();
   },
 
   join() {
-    if (!this.endpoint || this.connectionStatus === 'connecting' || this.socket) return;
+    if (!this.endpoint || this.connectionStatus === 'connecting' || this.socket || this.isDestroyed) return;
 
     this.connectionStatus = 'connecting';
     this.statusMessage = '채팅 서버에 연결하고 있습니다...';
     this.errorMessage = '';
-    this.messages = [];
 
     let socket;
     try {
       const url = new URL(this.endpoint);
-      url.searchParams.set('name', this.nicknameInput.trim());
+      url.searchParams.set('name', this.nickname);
       socket = new WebSocket(url);
     } catch {
       this.connectionStatus = 'error';
@@ -111,11 +116,18 @@ Alpine.data('liveChat', (config = {}) => ({
     });
     socket.addEventListener('close', () => {
       this.socket = null;
-      if (this.connectionStatus !== 'error') {
-        this.connectionStatus = 'disconnected';
-        this.statusMessage = '연결이 종료되었습니다. 다시 참여할 수 있습니다.';
+      this.connectionStatus = 'disconnected';
+      this.statusMessage = '연결이 끊겼습니다. 다시 연결하고 있습니다...';
+      if (!this.isDestroyed) {
+        this.reconnectTimer = window.setTimeout(() => this.join(), 3000);
       }
     });
+  },
+
+  makeGuestName() {
+    const value = new Uint32Array(1);
+    window.crypto.getRandomValues(value);
+    return `guest-${(value[0] % 900000) + 100000}`;
   },
 
   receiveMessage(rawMessage) {
@@ -129,6 +141,15 @@ Alpine.data('liveChat', (config = {}) => ({
 
     if (payload.type === 'welcome') {
       this.nickname = payload.nickname;
+      this.nicknameInput = payload.nickname;
+      return;
+    }
+
+    if (payload.type === 'renamed') {
+      this.nickname = payload.nickname;
+      this.nicknameInput = payload.nickname;
+      this.isRenameOpen = false;
+      this.statusMessage = `닉네임을 ${payload.nickname}(으)로 변경했습니다.`;
       return;
     }
 
@@ -147,6 +168,37 @@ Alpine.data('liveChat', (config = {}) => ({
       });
       this.scrollToBottom();
     }
+  },
+
+  openNicknameEditor() {
+    this.nicknameInput = this.nickname;
+    this.errorMessage = '';
+    this.isRenameOpen = true;
+    this.$nextTick(() => this.$refs.nicknameField?.focus());
+  },
+
+  changeNickname() {
+    const nickname = this.nicknameInput.trim() || this.makeGuestName();
+    this.nicknameInput = nickname;
+    this.errorMessage = '';
+
+    if (this.connectionStatus !== 'connected' || !this.socket) {
+      this.nickname = nickname;
+      this.isRenameOpen = false;
+      return;
+    }
+
+    try {
+      this.socket.send(JSON.stringify({ type: 'rename', nickname }));
+    } catch {
+      this.errorMessage = '닉네임을 변경하지 못했습니다. 연결 상태를 확인하세요.';
+    }
+  },
+
+  cancelNicknameChange() {
+    this.nicknameInput = this.nickname;
+    this.errorMessage = '';
+    this.isRenameOpen = false;
   },
 
   formatTime(value) {
@@ -173,12 +225,6 @@ Alpine.data('liveChat', (config = {}) => ({
     }
   },
 
-  leave() {
-    if (!this.socket) return;
-    this.statusMessage = '채팅에서 나가는 중입니다...';
-    this.socket.close(1000, 'Participant left');
-  },
-
   toggleFullscreen() {
     this.isFullscreen = !this.isFullscreen;
     document.body.classList.toggle('overflow-hidden', this.isFullscreen);
@@ -201,6 +247,8 @@ Alpine.data('liveChat', (config = {}) => ({
   },
 
   destroy() {
+    this.isDestroyed = true;
+    if (this.reconnectTimer) window.clearTimeout(this.reconnectTimer);
     if (this.socket) this.socket.close(1000, 'Page closed');
   },
 }));

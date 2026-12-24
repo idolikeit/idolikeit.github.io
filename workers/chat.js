@@ -99,6 +99,11 @@ export class ChatRoom {
       return;
     }
 
+    if (payload?.type === "rename") {
+      this.renameSocket(socket, payload.nickname);
+      return;
+    }
+
     if (payload?.type !== "message") {
       this.sendError(socket, "지원하지 않는 메시지 형식입니다.");
       return;
@@ -134,6 +139,28 @@ export class ChatRoom {
       text,
       time: new Date(now).toISOString(),
     });
+  }
+
+  renameSocket(socket, requestedName) {
+    const nickname = sanitizeNickname(requestedName) || makeGuestName();
+    const attachment = socket.deserializeAttachment();
+    const now = Date.now();
+    if (now - (attachment.lastNicknameChangeAt || 0) < 1000) {
+      this.sendError(socket, "닉네임은 잠시 후 다시 변경할 수 있습니다.");
+      return;
+    }
+
+    const previousNickname = attachment.nickname;
+    attachment.nickname = nickname;
+    attachment.lastNicknameChangeAt = now;
+    socket.serializeAttachment(attachment);
+    socket.send(JSON.stringify({ type: "renamed", nickname }));
+    this.broadcast({
+      type: "system",
+      nickname,
+      text: `닉네임을 ${previousNickname}에서 변경했습니다.`,
+      time: new Date(now).toISOString(),
+    }, socket);
   }
 
   webSocketClose(socket) {
