@@ -58,7 +58,11 @@ if errorlevel 1 (
     echo [2/3] 커밋할 변경 사항이 없습니다.
 )
 
-echo [3/3] 원격 저장소로 업로드(Push) 중...
+echo [3/4] 원격 변경 사항 동기화 중...
+git pull --rebase origin "%branch%"
+if errorlevel 1 goto :git_error
+
+echo [4/4] 원격 저장소로 업로드(Push) 중...
 git push -u origin "%branch%"
 if errorlevel 1 goto :git_error
 
