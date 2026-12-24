@@ -2,6 +2,7 @@ profile:
   name: "수채화"
   title: 개백수
   avatar: "images/img.jpg"
+  avatar_preview_percent: 20 # 원본 크기 대비 표시 비율(%)
   description: 뭔가 집중이 잘 안된다.
   status:
     label: 상태

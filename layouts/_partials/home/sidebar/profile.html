@@ -1,10 +1,10 @@
 <section class="nerdy-sidebar-card">
-  <div class="mb-6 flex items-center gap-4">
-    <div class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-300/80 bg-slate-100/90 dark:border-slate-600 dark:bg-slate-900/70">
-      {{- with .avatar }}
+  <div class="relative mb-6 flex items-center gap-4">
+    {{- with .avatar }}
         {{- $avatarURL := . -}}
-        {{- $avatarWidth := 64 -}}
-        {{- $avatarHeight := 64 -}}
+        {{- $avatarWidth := 600 -}}
+        {{- $avatarHeight := 600 -}}
+        {{- $avatarPreviewPercent := $.avatar_preview_percent | default 50 -}}
         {{- if not (hasPrefix . "http") }}
           {{- $avatarURL = . | relURL }}
           {{- with resources.Get . -}}
@@ -13,11 +13,47 @@
             {{- $avatarHeight = .Height -}}
           {{- end }}
         {{- end }}
-        <img class="h-full w-full object-cover" src="{{ $avatarURL }}" alt="{{ $.name | default "프로필 이미지" }}" width="{{ $avatarWidth }}" height="{{ $avatarHeight }}" loading="eager" decoding="async" fetchpriority="high">
+        {{- $avatarPreviewWidth := div (mul $avatarWidth $avatarPreviewPercent) 100 -}}
+        {{- $avatarPreviewFrameWidth := add $avatarPreviewWidth 18 -}}
+        <a
+          class="group/avatar z-20 flex aspect-[30/29] w-16 shrink-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
+          href="{{ $avatarURL }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="{{ $.name | default "프로필" }} 사진 원본 보기"
+          title="마우스를 올리면 전체 사진을 볼 수 있습니다"
+        >
+          <span class="relative block h-full w-full overflow-hidden rounded-xl border border-slate-300/80 bg-slate-100/90 dark:border-slate-600 dark:bg-slate-900/70">
+            <img
+              class="absolute max-w-none object-cover"
+              style="left: -50%; top: -34.48275862%; width: 200%; height: 200%;"
+              src="{{ $avatarURL }}"
+              alt=""
+              width="{{ $avatarWidth }}"
+              height="{{ $avatarHeight }}"
+              loading="eager"
+              decoding="async"
+              fetchpriority="high"
+            >
+          </span>
+          <span class="invisible absolute left-1/2 top-0 z-50 max-h-[80vh] max-w-[80vw] -translate-x-1/2 origin-top scale-75 rounded-xl border border-slate-300/90 bg-white/95 p-2 opacity-0 shadow-2xl transition-[opacity,scale] duration-200 group-hover/avatar:visible group-hover/avatar:scale-100 group-hover/avatar:opacity-100 group-focus-visible/avatar:visible group-focus-visible/avatar:scale-100 group-focus-visible/avatar:opacity-100 dark:border-slate-700 dark:bg-slate-950/95" style="width: {{ $avatarPreviewFrameWidth }}px;">
+            <img
+              class="block h-auto w-full rounded-lg object-contain"
+              src="{{ $avatarURL }}"
+              alt=""
+              width="{{ $avatarWidth }}"
+              height="{{ $avatarHeight }}"
+              loading="lazy"
+              decoding="async"
+              style="max-height: calc(80vh - 18px);"
+            >
+          </span>
+        </a>
       {{- else }}
+        <div class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-300/80 bg-slate-100/90 dark:border-slate-600 dark:bg-slate-900/70">
         <span class="font-mono text-2xl text-accent-cyan">{}</span>
-      {{- end }}
-    </div>
+        </div>
+    {{- end }}
     <div>
       <h1 class="text-xl font-bold tracking-tight text-slate-950 dark:text-white">{{ .name }}</h1>
       <p class="mt-1 font-mono text-sm text-accent-cyan">{{ .title }}</p>
