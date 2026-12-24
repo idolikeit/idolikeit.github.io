@@ -66,6 +66,24 @@ test("increments an existing numeric suffix instead of appending another suffix"
   assert.equal(room.getUniqueNickname("guest-157474-2"), "guest-157474-3");
 });
 
+test("does not broadcast a join notice to existing clients", async () => {
+  installWorkerGlobals();
+  const observerSocket = new MockSocket({ clientId: "b".repeat(32), nickname: "guest-200000" });
+  const sockets = [observerSocket];
+  const room = new ChatRoom({
+    getWebSockets: () => sockets,
+    acceptWebSocket: (socket) => sockets.push(socket),
+    storage: { get: async () => [] },
+  });
+
+  const response = await room.fetch(new Request(
+    `https://chat.example/api/chat?name=guest-157474&clientId=${"a".repeat(32)}`,
+  ));
+
+  assert.equal(response.status, 101);
+  assert.equal(observerSocket.sent.length, 0);
+});
+
 test("reconnects the same client with its current nickname and replaces its old socket", async () => {
   installWorkerGlobals();
   const clientId = "a".repeat(32);
@@ -87,7 +105,6 @@ test("reconnects the same client with its current nickname and replaces its old 
 
   assert.equal(response.status, 101);
   assert.equal(oldSocket.closeCode, 4001);
-  assert.equal(oldSocket.attachment.suppressPresenceLeave, true);
   assert.equal(newSocket.attachment.nickname, nickname);
   assert.equal(newSocket.attachment.clientId, clientId);
   assert.deepEqual(JSON.parse(newSocket.sent[0]), { type: "welcome", nickname });

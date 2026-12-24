@@ -71,7 +71,6 @@ Alpine.data('liveChat', (config = {}) => ({
   reconnectTimer: null,
   pendingNickname: '',
   isDestroyed: false,
-  showPresenceMessages: true,
   isRenameOpen: false,
   isFullscreen: false,
   maxMessageLength: 400,
@@ -201,6 +200,8 @@ Alpine.data('liveChat', (config = {}) => ({
       return;
     }
 
+    if (this.isPresenceMessage(payload)) return;
+
     if (payload.type === 'welcome') {
       const nickname = this.sanitizeNickname(payload.nickname);
       if (!nickname) {
@@ -265,7 +266,7 @@ Alpine.data('liveChat', (config = {}) => ({
       this.messages.push({
         id: this.nextMessageId++,
         type: payload.type,
-        event: this.isPresenceMessage(payload) ? 'presence' : payload.event,
+        event: payload.event,
         nickname: payload.nickname,
         text: payload.text,
         time: this.formatTime(payload.time),
@@ -341,10 +342,6 @@ Alpine.data('liveChat', (config = {}) => ({
     } catch {
       this.errorMessage = '메시지를 보내지 못했습니다. 연결 상태를 확인하세요.';
     }
-  },
-
-  togglePresenceMessages() {
-    this.showPresenceMessages = !this.showPresenceMessages;
   },
 
   toggleFullscreen() {

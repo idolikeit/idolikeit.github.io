@@ -123,8 +123,6 @@ export class ChatRoom {
       : uniqueNickname;
 
     for (const socket of sameClientSockets) {
-      const attachment = socket.deserializeAttachment();
-      socket.serializeAttachment({ ...attachment, suppressPresenceLeave: true });
       socket.close(4001, "Replaced by a newer connection.");
     }
 
@@ -135,15 +133,6 @@ export class ChatRoom {
     server.serializeAttachment({ nickname, clientId, lastMessageAt: 0 });
     this.ctx.acceptWebSocket(server);
     server.send(JSON.stringify({ type: "welcome", nickname }));
-    if (!sameClientSockets.length) {
-      this.broadcast({
-        type: "system",
-        event: "presence",
-        nickname,
-        text: "채팅에 참여했습니다.",
-        time: new Date().toISOString(),
-      }, server);
-    }
     server.send(JSON.stringify({ type: "history", messages: recentMessages }));
 
     return new Response(null, { status: 101, webSocket: client });
@@ -278,19 +267,6 @@ export class ChatRoom {
     }
 
     return nickname;
-  }
-
-  webSocketClose(socket) {
-    const attachment = socket.deserializeAttachment();
-    if (!attachment?.nickname || attachment.suppressPresenceLeave) return;
-
-    this.broadcast({
-      type: "system",
-      event: "presence",
-      nickname: attachment.nickname,
-      text: "채팅에서 나갔습니다.",
-      time: new Date().toISOString(),
-    }, socket);
   }
 
   sendError(socket, message) {
