@@ -70,7 +70,7 @@
       </div>
 
       <div x-show="connectionStatus !== 'connected'" class="mx-auto mt-12 max-w-md text-center text-sm text-slate-500 dark:text-slate-400">
-        <p><span class="font-bold text-accent-cyan" x-text="nickname"></span> 이름으로 자동 접속합니다.</p>
+        <p><span class="font-bold text-accent-cyan" x-text="sessionNickname"></span> 이름으로 자동 접속합니다.</p>
         <p class="mt-2" x-text="statusMessage"></p>
         <p class="mt-2 text-xs text-amber-600 dark:text-amber-400" x-show="nicknameStorageError" x-text="nicknameStorageError"></p>
       </div>
@@ -81,11 +81,11 @@
             <span class="mr-2 text-xs text-slate-500 dark:text-slate-500" x-text="entry.time"></span>
             <template x-if="entry.type === 'message'">
               <span>
-                <span class="font-bold text-accent-cyan" x-text="entry.nickname"></span><span class="text-slate-500"> &gt; </span><span x-text="entry.text"></span>
+                <span class="font-bold text-accent-cyan" x-text="entry.sessionNickname"></span><span class="text-slate-500"> &gt; </span><span x-text="entry.text"></span>
               </span>
             </template>
             <template x-if="entry.type === 'system'">
-              <span class="italic text-slate-500 dark:text-slate-400" x-text="`[system] ${entry.nickname} ${entry.text}`"></span>
+              <span class="italic text-slate-500 dark:text-slate-400" x-text="`[system] ${entry.sessionNickname} ${entry.text}`"></span>
             </template>
           </p>
         </template>
@@ -95,7 +95,7 @@
 
     <div class="shrink-0 border-t border-slate-300/90 bg-slate-100/95 p-3 dark:border-slate-700/80 dark:bg-slate-800/50 sm:px-4">
       <form class="flex items-center gap-2" x-show="connectionStatus === 'connected'" x-on:submit.prevent="submitMessage()">
-        <span class="hidden shrink-0 font-bold text-accent-cyan sm:inline" x-text="`${nickname} %`"></span>
+        <span class="hidden shrink-0 font-bold text-accent-cyan sm:inline" x-text="`${sessionNickname} %`"></span>
         <label class="sr-only" for="chat-message">메시지 입력</label>
         <input
           id="chat-message"

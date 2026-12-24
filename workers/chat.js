@@ -32,22 +32,18 @@ function jsonResponse(body, status) {
 }
 
 function sanitizeNickname(value) {
-  const nickname = Array.from(
+  return Array.from(
     String(value || "")
       .replace(/[\u0000-\u001f\u007f]/gu, "")
       .trim(),
   )
     .slice(0, MAX_NICKNAME_LENGTH)
     .join("");
-  if (/^guest-\d{6}$/u.test(nickname)) return nickname;
-  const legacyGuestNickname = nickname.match(/^(guest-\d{6})(?:-\d+)+$/u);
-  if (legacyGuestNickname) return legacyGuestNickname[1];
-  return nickname.replace(/(?:-\d+)+$/u, "") || nickname;
 }
 
-function sanitizeClientId(value) {
-  const clientId = String(value || "").trim().toLowerCase();
-  return /^[a-f\d]{32}$/u.test(clientId) ? clientId : "";
+function sanitizeId(value) {
+  const id = String(value || "").trim().toLowerCase();
+  return /^[a-f\d]{32}$/u.test(id) ? id : "";
 }
 
 function makeSixDigitId() {
@@ -94,15 +90,17 @@ export class ChatRoom {
   }
 
   async fetch(request) {
-    const sockets = this.ctx.getWebSockets();
     const url = new URL(request.url);
-    const clientId = sanitizeClientId(url.searchParams.get("clientId"));
-    const sameClientSockets = clientId
-      ? sockets.filter((socket) => socket.readyState === WebSocket.OPEN
-        && socket.deserializeAttachment()?.clientId === clientId)
-      : [];
-    if (sockets.length - sameClientSockets.length >= MAX_CONNECTIONS) {
-      return jsonResponse({ error: "The chat is full. Try again later." }, 503);
+    const clientId = sanitizeId(url.searchParams.get("clientId"));
+    const sessionId = sanitizeId(url.searchParams.get("sessionId"));
+    const hasAnotherSession = (sockets) => Boolean(sessionId && sockets.some((socket) => {
+      if (socket.readyState !== WebSocket.OPEN) return false;
+      const attachment = socket.deserializeAttachment();
+      return attachment?.clientId === clientId && attachment.sessionId !== sessionId;
+    }));
+
+    if (hasAnotherSession(this.ctx.getWebSockets())) {
+      return this.rejectDuplicateSession(clientId, sessionId);
     }
 
     let recentMessages;
@@ -118,11 +116,28 @@ export class ChatRoom {
       return jsonResponse({ error: "Recent chat messages are unavailable." }, 503);
     }
 
-    const requestedName = sanitizeNickname(url.searchParams.get("name")) || makeGuestName();
-    const nickname = this.getUniqueNickname(requestedName, sameClientSockets);
-    const preferredNickname = requestedName;
+    const sockets = this.ctx.getWebSockets();
+    const sameClientSockets = clientId
+      ? sockets.filter((socket) => socket.readyState === WebSocket.OPEN
+        && socket.deserializeAttachment()?.clientId === clientId)
+      : [];
+    if (hasAnotherSession(sockets)) {
+      return this.rejectDuplicateSession(clientId, sessionId);
+    }
 
-    for (const socket of sameClientSockets) {
+    const sameSessionSockets = sessionId
+      ? sameClientSockets.filter((socket) => socket.deserializeAttachment()?.sessionId === sessionId)
+      : sameClientSockets;
+    if (sockets.length - sameSessionSockets.length >= MAX_CONNECTIONS) {
+      return jsonResponse({ error: "The chat is full. Try again later." }, 503);
+    }
+
+    const originalNickname = sanitizeNickname(
+      url.searchParams.get("originalNickname") ?? url.searchParams.get("name"),
+    ) || makeGuestName();
+    const sessionNickname = this.assignSessionNickname(originalNickname, sameSessionSockets);
+
+    for (const socket of sameSessionSockets) {
       socket.close(4001, "Replaced by a newer connection.");
     }
 
@@ -130,10 +145,29 @@ export class ChatRoom {
     const client = pair[0];
     const server = pair[1];
 
-    server.serializeAttachment({ nickname, preferredNickname, clientId, lastMessageAt: 0 });
+    server.serializeAttachment({
+      sessionNickname,
+      originalNickname,
+      clientId,
+      sessionId,
+      lastMessageAt: 0,
+    });
     this.ctx.acceptWebSocket(server);
-    server.send(JSON.stringify({ type: "welcome", nickname, preferredNickname }));
+    server.send(JSON.stringify({ type: "welcome", sessionNickname, originalNickname }));
     server.send(JSON.stringify({ type: "history", messages: recentMessages }));
+
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  rejectDuplicateSession(clientId, sessionId) {
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const server = pair[1];
+
+    server.serializeAttachment({ clientId, sessionId, rejected: true });
+    this.ctx.acceptWebSocket(server);
+    server.send(JSON.stringify({ type: "error", message: "이미 접속 중입니다." }));
+    server.close(4001, "This browser session is already connected.");
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -153,7 +187,7 @@ export class ChatRoom {
     }
 
     if (payload?.type === "rename") {
-      this.renameSocket(socket, payload.nickname);
+      this.renameSocket(socket, payload.originalNickname ?? payload.nickname);
       return;
     }
 
@@ -193,7 +227,7 @@ export class ChatRoom {
 
     const chatMessage = {
       type: "message",
-      nickname: attachment.nickname,
+      sessionNickname: attachment.sessionNickname,
       text,
       time: new Date(now).toISOString(),
     };
@@ -219,7 +253,7 @@ export class ChatRoom {
   }
 
   renameSocket(socket, requestedName) {
-    const baseName = sanitizeNickname(requestedName) || makeGuestName();
+    const originalNickname = sanitizeNickname(requestedName) || makeGuestName();
     const attachment = socket.deserializeAttachment();
     const now = Date.now();
     if (now - (attachment.lastNicknameChangeAt || 0) < 1000) {
@@ -227,41 +261,41 @@ export class ChatRoom {
       return;
     }
 
-    const nickname = this.getUniqueNickname(baseName, socket);
-    const preferredNickname = baseName;
-    const previousNickname = attachment.nickname;
-    attachment.nickname = nickname;
-    attachment.preferredNickname = preferredNickname;
+    const sessionNickname = this.assignSessionNickname(originalNickname, socket);
+    const previousNickname = attachment.sessionNickname;
+    attachment.sessionNickname = sessionNickname;
+    attachment.originalNickname = originalNickname;
     attachment.lastNicknameChangeAt = now;
     socket.serializeAttachment(attachment);
-    socket.send(JSON.stringify({ type: "renamed", nickname, preferredNickname }));
+    socket.send(JSON.stringify({ type: "renamed", sessionNickname, originalNickname }));
     this.broadcast({
       type: "system",
-      nickname,
+      sessionNickname,
       text: `닉네임을 ${previousNickname}에서 변경했습니다.`,
       time: new Date(now).toISOString(),
     }, socket);
   }
 
-  getUniqueNickname(baseName, excludedSockets = []) {
+  assignSessionNickname(originalNickname, excludedSockets = []) {
     const excluded = new Set(Array.isArray(excludedSockets) ? excludedSockets : [excludedSockets]);
     const activeNames = new Set();
     for (const socket of this.ctx.getWebSockets()) {
       if (excluded.has(socket) || socket.readyState !== WebSocket.OPEN) continue;
-      const nickname = socket.deserializeAttachment()?.nickname;
+      const attachment = socket.deserializeAttachment();
+      const nickname = attachment?.sessionNickname ?? attachment?.nickname;
       if (nickname) activeNames.add(nickname.toLowerCase());
     }
 
-    if (!activeNames.has(baseName.toLowerCase())) return baseName;
+    if (!activeNames.has(originalNickname.toLowerCase())) return originalNickname;
 
-    const prefix = Array.from(baseName)
+    const prefix = Array.from(originalNickname)
       .slice(0, MAX_NICKNAME_LENGTH - 7)
       .join("");
-    let nickname;
+    let sessionNickname;
     do {
-      nickname = `${prefix}-${makeSixDigitId()}`;
-    } while (activeNames.has(nickname.toLowerCase()));
-    return nickname;
+      sessionNickname = `${prefix}-${makeSixDigitId()}`;
+    } while (activeNames.has(sessionNickname.toLowerCase()));
+    return sessionNickname;
   }
 
   sendError(socket, message) {
