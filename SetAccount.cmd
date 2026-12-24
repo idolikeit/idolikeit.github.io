@@ -12,7 +12,6 @@ git config --local user.name "idolikeit"
 git config --local user.email "idolikeit@naver.com"
 
 :: 3. 원격 저장소(origin) 연결 (일반 HTTPS 주소 사용)
-set REPO_NAME=TextViwer
 git remote remove origin 2>nul
 git remote add origin https://github.com/idolikeit/idolikeit.github.io.git
 

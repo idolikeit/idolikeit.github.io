@@ -10,6 +10,10 @@ items:
       - label: GitHub
         url: https://github.com/idolikeit/TextViewer
         icon: github
+      - label: 다운로드
+        url: https://github.com/idolikeit/TextViewer/releases/download/Releases/TextView.7z
+        icon: download
+        button: true
   - title: Text Refiner
     description: 텍스트를 읽기 쉽게 다듬고 가독성을 높여 주는 패치 도구입니다.
     accent: cyan
@@ -17,3 +21,7 @@ items:
       - label: GitHub
         url: https://github.com/idolikeit/TextRefiner
         icon: github
+      - label: 다운로드
+        url: https://github.com/idolikeit/TextRefiner/releases/download/Releases/TextRefine.7z
+        icon: download
+        button: true

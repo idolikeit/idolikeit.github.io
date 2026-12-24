@@ -28,12 +28,21 @@
         {{ with .links }}
           <div class="flex flex-wrap items-center gap-4">
             {{ range . }}
+              {{ if .button }}
+              <a class="inline-flex items-center gap-2 rounded-md border border-slate-300/70 bg-slate-100/80 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-200/80 dark:border-slate-700/80 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:bg-slate-700/80" href="{{ .url }}" download target="_blank" rel="noopener noreferrer">
+                <span class="flex h-4 w-4 shrink-0 items-center justify-center">
+                  {{ partial "components/icon.html" (dict "name" .icon "class" "block h-4 w-4") }}
+                </span>
+                <span>{{ .label }}</span>
+              </a>
+              {{ else }}
               <a class="inline-flex items-center gap-2 text-sm nerdy-link" href="{{ .url }}" target="_blank" rel="noopener noreferrer">
                 <span class="flex h-4 w-4 shrink-0 items-center justify-center">
                   {{ partial "components/icon.html" (dict "name" .icon "class" "block h-4 w-4") }}
                 </span>
                 <span>{{ .label }}</span>
               </a>
+              {{ end }}
             {{ end }}
           </div>
         {{ end }}
