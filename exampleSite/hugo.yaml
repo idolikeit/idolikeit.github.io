@@ -1,6 +1,7 @@
 baseURL: "https://idolikeit.github.io/"
 locale: ko-kr
-title: Nerdy
+title: "수채화의 블로그"
+languageCode: ko-kr
 disableKinds:
   - taxonomy
   - term
