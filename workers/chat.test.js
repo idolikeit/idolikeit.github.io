@@ -281,6 +281,26 @@ test("renaming updates original and session nicknames separately", () => {
   assert.equal(JSON.parse(observerSocket.sent[0]).sessionNickname, "user-048291");
 });
 
+test("renaming from a guest to a normal Korean nickname keeps the normal name", () => {
+  installWorkerGlobals();
+  const userSocket = new MockSocket({
+    sessionNickname: "guest-123456",
+    originalNickname: "guest-123456",
+    lastNicknameChangeAt: 0,
+  });
+  const room = new ChatRoom({ getWebSockets: () => [userSocket] });
+
+  room.renameSocket(userSocket, "개발자");
+
+  assert.equal(userSocket.attachment.originalNickname, "개발자");
+  assert.equal(userSocket.attachment.sessionNickname, "개발자");
+  assert.deepEqual(JSON.parse(userSocket.sent[0]), {
+    type: "renamed",
+    sessionNickname: "개발자",
+    originalNickname: "개발자",
+  });
+});
+
 test("chat messages use the assigned session nickname", async () => {
   installWorkerGlobals();
   let storedMessages;

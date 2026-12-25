@@ -271,7 +271,7 @@ export class ChatRoom {
     }
 
     if (payload?.type === "rename") {
-      this.renameSocket(socket, payload.originalNickname ?? payload.nickname);
+      this.renameSocket(socket, payload.originalNickname ?? payload.nickname ?? payload.name);
       return;
     }
 
@@ -337,7 +337,8 @@ export class ChatRoom {
   }
 
   renameSocket(socket, requestedName) {
-    const originalNickname = sanitizeNickname(requestedName) || makeGuestName();
+    const sanitizedName = sanitizeNickname(requestedName);
+    const originalNickname = sanitizedName || makeGuestName();
     const attachment = socket.deserializeAttachment();
     const now = Date.now();
     if (now - (attachment.lastNicknameChangeAt || 0) < 1000) {

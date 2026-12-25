@@ -157,6 +157,10 @@ Alpine.data('liveChat', (config = {}) => ({
     return `guest-${Math.floor(Math.random() * 1000000).toString().padStart(6, '0')}`;
   },
 
+  isGeneratedGuestNickname(value) {
+    return /^guest-\d{6}$/iu.test(this.sanitizeNickname(value));
+  },
+
   readClientId() {
     try {
       const savedClientId = window.localStorage.getItem(CHAT_CLIENT_ID_STORAGE_KEY);
@@ -205,6 +209,12 @@ Alpine.data('liveChat', (config = {}) => ({
       const savedNickname = window.localStorage.getItem(CHAT_ORIGINAL_NICKNAME_STORAGE_KEY);
       if (savedNickname !== null) {
         const originalNickname = this.sanitizeNickname(savedNickname);
+        if (!originalNickname || this.isGeneratedGuestNickname(originalNickname)) {
+          window.localStorage.removeItem(CHAT_ORIGINAL_NICKNAME_STORAGE_KEY);
+          window.localStorage.removeItem(CHAT_LEGACY_PREFERRED_NICKNAME_STORAGE_KEY);
+          window.localStorage.removeItem(CHAT_LEGACY_NICKNAME_STORAGE_KEY);
+          return '';
+        }
         if (originalNickname !== savedNickname) {
           window.localStorage.setItem(CHAT_ORIGINAL_NICKNAME_STORAGE_KEY, originalNickname);
         }
@@ -218,6 +228,12 @@ Alpine.data('liveChat', (config = {}) => ({
       );
       if (legacyPreferredNickname !== null) {
         const originalNickname = this.sanitizeNickname(legacyPreferredNickname);
+        if (!originalNickname || this.isGeneratedGuestNickname(originalNickname)) {
+          window.localStorage.removeItem(CHAT_ORIGINAL_NICKNAME_STORAGE_KEY);
+          window.localStorage.removeItem(CHAT_LEGACY_PREFERRED_NICKNAME_STORAGE_KEY);
+          window.localStorage.removeItem(CHAT_LEGACY_NICKNAME_STORAGE_KEY);
+          return '';
+        }
         window.localStorage.setItem(CHAT_ORIGINAL_NICKNAME_STORAGE_KEY, originalNickname);
         window.localStorage.removeItem(CHAT_LEGACY_PREFERRED_NICKNAME_STORAGE_KEY);
         window.localStorage.removeItem(CHAT_LEGACY_NICKNAME_STORAGE_KEY);
@@ -349,7 +365,10 @@ Alpine.data('liveChat', (config = {}) => ({
   },
 
   changeNickname() {
-    const originalNickname = this.sanitizeNickname(this.nicknameInput) || this.makeGuestName();
+    const sanitizedInput = this.sanitizeNickname(this.nicknameInput);
+    const originalNickname = sanitizedInput
+      ? sanitizedInput
+      : this.makeGuestName();
     this.nicknameInput = originalNickname;
     this.errorMessage = '';
 
@@ -370,7 +389,11 @@ Alpine.data('liveChat', (config = {}) => ({
 
     this.pendingOriginalNickname = originalNickname;
     try {
-      this.socket.send(JSON.stringify({ type: 'rename', originalNickname }));
+      this.socket.send(JSON.stringify({
+        type: 'rename',
+        originalNickname,
+        nickname: originalNickname,
+      }));
     } catch {
       this.pendingOriginalNickname = '';
       this.nicknameInput = this.originalNickname;
