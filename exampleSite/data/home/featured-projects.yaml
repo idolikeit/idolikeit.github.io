@@ -7,7 +7,7 @@ items:
     description: 책과 텍스트 문서를 편하게 읽을 수 있도록 보여주는 텍스트 뷰어입니다.
     accent: purple
     links:
-      - label: GitHub
+      - label: GitHub    
         url: https://github.com/idolikeit/TextViewer
         icon: github
       - label: 다운로드
@@ -18,7 +18,7 @@ items:
     description: 텍스트를 읽기 쉽게 다듬고 가독성을 높여 주는 패치 도구입니다.
     accent: cyan
     links:
-      - label: GitHub
+      - label: GitHub    
         url: https://github.com/idolikeit/TextRefiner
         icon: github
       - label: 다운로드
