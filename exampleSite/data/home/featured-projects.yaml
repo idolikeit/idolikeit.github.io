@@ -8,7 +8,7 @@ items:
     accent: purple
     links:
       - label: GitHub Download
-        url: https://github.com/idolikeit/download/releases/download/TextViewer/TextView.7z
+        url: https://github.com/idolikeit/download/releases/download/TextViewer/textviewer.7z
         icon: github
   - title: Text Refiner
     description: 텍스트를 읽기 쉽게 다듬고 가독성을 높여 주는 패치 도구입니다.
