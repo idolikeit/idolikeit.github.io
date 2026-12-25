@@ -1,6 +1,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+{{ with resources.Get "icons/icon.ico" }}<link rel="icon" type="image/x-icon" href="{{ .RelPermalink }}">{{ end }}
 <title>{{ if not .IsHome }}{{ .Title }} | {{ end }}{{ site.Title }}</title>
 {{ with .Description }}<meta name="description" content="{{ . }}">{{ end }}
 {{ with resources.Get "js/theme-scheme.js" }}
