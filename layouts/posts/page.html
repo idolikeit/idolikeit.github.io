@@ -1,5 +1,10 @@
 {{ define "main" }}
   {{ $page := . }}
+  {{ $markdownFile := false }}
+  {{ with $page.File }}
+    {{ $markdownPath := printf "markdown/%s.md" (sha256 $page.RelPermalink) }}
+    {{ $markdownFile = resources.FromString $markdownPath $page.RawContent }}
+  {{ end }}
   {{ $section := .Section | default "posts" }}
   {{ $sectionPage := site.GetPage (printf "/%s" $section) }}
   {{ $sectionPages := partial "posts/utils/weighted-pages.html" (dict "sectionPage" $sectionPage "section" $section) }}
@@ -89,6 +94,15 @@
       <main class="min-w-0 lg:col-span-9">
         {{ with $series }}
           {{ partial "posts/components/series-nav.html" (dict "page" $page "series" . "seriesSections" $currentTopicSeriesSections "pages" $currentTopicPages) }}
+        {{ end }}
+
+        {{ with $markdownFile }}
+          <div class="mb-4 flex justify-end">
+            <a class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white/80 px-4 py-2 font-mono text-xs font-semibold text-slate-700 shadow-sm transition hover:border-accent-cyan hover:text-accent-cyan dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300 dark:hover:border-accent-cyan dark:hover:text-accent-cyan" href="{{ .RelPermalink }}" download="{{ $page.File.ContentBaseName }}.md">
+              <span aria-hidden="true">↓</span>
+              <span>Markdown 본문 다운로드</span>
+            </a>
+          </div>
         {{ end }}
 
         <article class="nerdy-prose prose prose-slate max-w-none dark:prose-invert">
