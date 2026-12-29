@@ -81,7 +81,21 @@
             <span class="mr-2 text-xs text-slate-500 dark:text-slate-500" x-text="entry.time"></span>
             <template x-if="entry.type === 'message'">
               <span>
-                <span class="font-bold text-accent-cyan" x-text="entry.sessionNickname"></span><span class="text-slate-500"> &gt; </span><span x-text="entry.text"></span>
+                <span class="font-bold text-accent-cyan" x-text="entry.sessionNickname"></span><span class="text-slate-500"> &gt; </span>
+                <template x-for="(part, partIndex) in linkifyMessage(entry.text)" :key="`${entry.id}-${partIndex}`">
+                  <template x-if="part.href">
+                    <a
+                      class="break-all text-accent-cyan underline decoration-accent-cyan/50 underline-offset-2 hover:decoration-accent-cyan"
+                      x-bind:href="part.href"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      x-text="part.text"
+                    ></a>
+                  </template>
+                  <template x-if="!part.href">
+                    <span x-text="part.text"></span>
+                  </template>
+                </template>
               </span>
             </template>
             <template x-if="entry.type === 'system'">

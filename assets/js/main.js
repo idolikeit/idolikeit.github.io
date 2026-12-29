@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import { linkifyChatMessage } from './chat-links.js';
 
 window.Alpine = Alpine;
 
@@ -412,6 +413,10 @@ Alpine.data('liveChat', (config = {}) => ({
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '';
     return date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  },
+
+  linkifyMessage(text) {
+    return linkifyChatMessage(text);
   },
 
   submitMessage() {
