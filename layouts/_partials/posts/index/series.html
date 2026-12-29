@@ -25,6 +25,7 @@
   {{- end -}}
 {{- end -}}
 
+{{- if gt (len $seriesItems) 0 }}
 <section>
   {{ partial "components/section-heading.html" (dict "icon" "collection" "title" "Post Serieses" "iconClass" "h-5 w-5") }}
 
@@ -50,12 +51,6 @@
           </div>
         </a>
     {{ end }}
-    {{ if eq (len $seriesItems) 0 }}
-      {{ partial "components/empty-state.html" (dict "class" "md:col-span-2" "parts" (slice
-        (dict "text" "No post series detected. Add a series folder with ")
-        (dict "type" "code" "text" "_index.md" "class" "font-mono")
-        (dict "text" " and matching posts to populate this area.")
-      )) }}
-    {{ end }}
   </div>
 </section>
+{{- end }}
