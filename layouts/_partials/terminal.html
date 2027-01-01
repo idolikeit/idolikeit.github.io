@@ -1,7 +1,7 @@
 {{ $chatConfig := hugo.Data.chat | default dict }}
 {{ $chatEndpoint := $chatConfig.endpoint | default "" }}
 
-<div class="relative font-mono text-sm text-slate-900 dark:text-slate-100">
+<div class="nerdy-chat relative font-mono text-sm text-slate-900 dark:text-slate-100">
   <div class="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-br from-accent-cyan/10 via-indigo-300/8 to-fuchsia-300/8 blur-2xl dark:from-accent-cyan/20 dark:via-indigo-500/10 dark:to-fuchsia-500/15"></div>
   <div
     class="flex w-full flex-col overflow-hidden rounded-2xl border border-slate-300/90 bg-white/95 shadow-2xl shadow-slate-300/30 ring-1 ring-slate-900/10 backdrop-blur-md transition-all duration-200 dark:border-slate-700/80 dark:bg-slate-950/95 dark:shadow-black/30 dark:ring-black/50"
@@ -43,7 +43,7 @@
         <label class="sr-only" for="chat-nickname">새 닉네임</label>
         <input
           id="chat-nickname"
-          class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 font-sans text-sm text-slate-900 outline-none transition focus:border-accent-cyan dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          class="nerdy-chat-input min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 font-sans text-sm text-slate-900 outline-none transition focus:border-accent-cyan dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           type="text"
           maxlength="24"
           autocomplete="nickname"
@@ -64,7 +64,7 @@
       <p class="mt-2 text-xs text-red-500" x-show="errorMessage" x-text="errorMessage"></p>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto scroll-smooth p-4 text-slate-900 dark:text-slate-100 md:p-6" x-ref="container" role="log" aria-live="polite" aria-label="실시간 채팅 메시지">
+    <div class="nerdy-chat-message-list min-h-0 flex-1 overflow-y-auto scroll-smooth p-4 text-slate-900 dark:text-slate-100 md:p-6" x-ref="container" role="log" aria-live="polite" aria-label="실시간 채팅 메시지">
       <div class="mb-4 text-xs text-slate-500 dark:text-slate-400">
         공개 채팅입니다. 최근 메시지 5개는 서버에 보관되며, 욕설 메시지는 전송되지 않습니다.
       </div>
@@ -113,7 +113,7 @@
         <label class="sr-only" for="chat-message">메시지 입력</label>
         <input
           id="chat-message"
-          class="min-w-0 flex-1 border-none bg-transparent px-1 py-2 font-mono text-sm text-slate-900 outline-none placeholder:text-slate-500 focus:ring-0 dark:text-slate-100"
+          class="nerdy-chat-input min-w-0 flex-1 border-none bg-transparent px-1 py-2 font-mono text-sm text-slate-900 outline-none placeholder:text-slate-500 focus:ring-0 dark:text-slate-100"
           type="text"
           maxlength="400"
           autocomplete="off"

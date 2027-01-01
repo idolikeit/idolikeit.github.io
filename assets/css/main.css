@@ -170,6 +170,43 @@
 }
 
 @layer components {
+  .nerdy-chat {
+    color-scheme: light;
+  }
+
+  .dark .nerdy-chat {
+    color-scheme: dark;
+  }
+
+  .nerdy-chat-message-list {
+    color: rgb(15 23 42);
+  }
+
+  .dark .nerdy-chat-message-list {
+    color: rgb(241 245 249);
+  }
+
+  .nerdy-chat-input {
+    color: rgb(15 23 42);
+    caret-color: var(--accent-cyan);
+    -webkit-text-fill-color: rgb(15 23 42);
+  }
+
+  .dark .nerdy-chat-input {
+    color: rgb(241 245 249);
+    -webkit-text-fill-color: rgb(241 245 249);
+  }
+
+  .nerdy-chat-input::placeholder {
+    color: rgb(100 116 139);
+    -webkit-text-fill-color: rgb(100 116 139);
+  }
+
+  .dark .nerdy-chat-input::placeholder {
+    color: rgb(148 163 184);
+    -webkit-text-fill-color: rgb(148 163 184);
+  }
+
   .toc-card {
     @apply flex max-h-[60vh] w-8 flex-col gap-0 overflow-y-auto overflow-x-hidden rounded-xl border border-transparent bg-white/60 px-2 py-5 shadow-none backdrop-blur-sm transition-[width,padding-left,padding-right,background-color,border-color,box-shadow] duration-500 ease-out hover:w-64 hover:border-slate-300/80 hover:bg-white/95 hover:px-4 hover:shadow-2xl hover:shadow-slate-900/10 dark:bg-slate-900/20 dark:hover:border-slate-700/80 dark:hover:bg-slate-800/90 dark:hover:shadow-black/30;
   }
